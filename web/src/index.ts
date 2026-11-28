@@ -1,7 +1,7 @@
 // HDN ID Accesible: API pública de la Contratación asistida.
-import { aplicar, inicial, PATRONES, type Accion, type Estado } from './logica';
+import { aplicar, inicial, PATRONES, prioridadDe, type Accion, type Estado } from './logica';
 import { pantallaDe, pintar, refrescar } from './pantallas';
-import type { DatosChip, Puertos } from './puertos';
+import type { DniLeido, Puertos } from './puertos';
 
 export type * from './puertos';
 export { anunciadorWeb, vibradorWeb } from './web';
@@ -14,9 +14,7 @@ export interface Configuracion {
  * Lo que recibe el alta al terminar. Con la ruta «foto», el alta sigue con su proceso actual
  * («Consejos para que tu foto salga perfecta»).
  */
-export type Resultado =
-  | { ruta: 'chip'; datos: DatosChip; firmaComprobada: boolean; referenciaVideo: string }
-  | { ruta: 'foto' };
+export type Resultado = ({ ruta: 'chip'; referenciaVideo: string } & DniLeido) | { ruta: 'foto' };
 
 export interface Eventos {
   resultado: Resultado;
@@ -26,14 +24,17 @@ export interface Eventos {
 
 export interface Sesion {
   escuchar<T extends keyof Eventos>(tipo: T, fn: (evento: Eventos[T]) => void): () => void;
+  /** Deja de leer el chip, vacía el contenedor e ignora todo lo que llegue después. */
   cancelar(): void;
 }
 
 function resultadoDe(estado: Estado): Resultado {
   if (estado.ruta === 'foto') return { ruta: 'foto' };
-  const { datos, firmaComprobada } = estado.chip!;
+  const { datos, firmaComprobada } = estado.dni!;
   return { ruta: 'chip', datos, firmaComprobada, referenciaVideo: estado.referenciaVideo! };
 }
+
+const leyendoChip = (estado: Estado) => estado.paso === 'buscaChip' || estado.paso === 'leeChip';
 
 export function arrancar(contenedor: HTMLElement, config: Configuracion): Sesion {
   const { puertos } = config;
@@ -42,6 +43,7 @@ export function arrancar(contenedor: HTMLElement, config: Configuracion): Sesion
     rechazo: new Set(),
   };
   let estado: Estado = inicial();
+  let cancelada = false;
 
   function emitir<T extends keyof Eventos>(tipo: T, evento: Eventos[T]) {
     oyentes[tipo].forEach((fn) => fn(evento));
@@ -50,12 +52,12 @@ export function arrancar(contenedor: HTMLElement, config: Configuracion): Sesion
   function presentar(cambiaPantalla: boolean) {
     if (cambiaPantalla) pintar(contenedor, estado, despachar).focus();
     else refrescar(contenedor, estado);
-    const urgente = estado.senal === 'error' || estado.senal === 'quieto';
-    puertos.anunciador.anunciar(estado.aviso, urgente ? 'urgente' : 'normal');
-    puertos.vibrador.vibrar(PATRONES[estado.senal]);
+    puertos.anunciador.anunciar(estado.aviso, prioridadDe(estado.senal));
+    puertos.vibrador.vibrar(PATRONES[estado.senal], estado.senal);
   }
 
   function despachar(accion: Accion) {
+    if (cancelada) return;
     const antes = estado;
     const siguiente = aplicar(estado, accion);
     if (siguiente.rechazo) {
@@ -63,6 +65,7 @@ export function arrancar(contenedor: HTMLElement, config: Configuracion): Sesion
       return;
     }
     estado = siguiente;
+    if (leyendoChip(antes) && !leyendoChip(estado) && estado.ruta === 'foto') puertos.lectorChip.cancelar();
     if (estado.paso === 'terminada') {
       emitir('resultado', resultadoDe(estado));
       return;
@@ -76,6 +79,7 @@ export function arrancar(contenedor: HTMLElement, config: Configuracion): Sesion
     puertos.lectorChip
       .leer(can, { chipDetectado: () => despachar({ tipo: 'chipDetectado' }) })
       .then((r) => {
+        // Los fallos de lectura (CAN incorrecto, DNI separado) llegan con el ticket 07.
         if (r.ok) despachar({ tipo: 'lecturaCompleta', datos: r.datos, firmaComprobada: r.firmaComprobada });
       });
   }
@@ -92,6 +96,9 @@ export function arrancar(contenedor: HTMLElement, config: Configuracion): Sesion
       return () => oyentes[tipo].delete(fn);
     },
     cancelar() {
+      if (cancelada) return;
+      cancelada = true;
+      if (leyendoChip(estado)) puertos.lectorChip.cancelar();
       contenedor.replaceChildren();
     },
   };

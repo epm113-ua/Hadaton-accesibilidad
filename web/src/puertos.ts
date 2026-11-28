@@ -8,9 +8,12 @@ export interface Anunciador {
   anunciar(texto: string, prioridad: Prioridad): void;
 }
 
-/** Vibrador del móvil. El patrón alterna vibración y pausa, en milisegundos. */
+/** Las seis señales hápticas: cada aviso lleva una. */
+export type Senal = 'atencion' | 'buscando' | 'cerca' | 'quieto' | 'hecho' | 'error';
+
+/** Vibrador del móvil. El patrón alterna vibración y pausa, en milisegundos; la señal dice qué significa. */
 export interface Vibrador {
-  vibrar(patron: readonly number[]): void;
+  vibrar(patron: readonly number[], senal: Senal): void;
 }
 
 /** Datos personales leídos del chip del DNI. Fechas en formato AAAA-MM-DD. */
@@ -24,9 +27,13 @@ export interface DatosChip {
   nacionalidad: string;
 }
 
-export type LecturaChip =
-  | { ok: true; datos: DatosChip; firmaComprobada: boolean }
-  | { ok: false; motivo: 'canIncorrecto' | 'dniSeparado' | 'error' };
+/** Un DNI leído: sus datos y si se pudo comprobar la firma del Estado sobre ellos. */
+export interface DniLeido {
+  datos: DatosChip;
+  firmaComprobada: boolean;
+}
+
+export type LecturaChip = ({ ok: true } & DniLeido) | { ok: false; motivo: 'canIncorrecto' | 'dniSeparado' | 'error' };
 
 export interface AvisosLectura {
   /** El chip ha respondido: empieza la lectura y el DNI no debe moverse. */

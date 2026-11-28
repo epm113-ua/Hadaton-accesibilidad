@@ -28,8 +28,10 @@ npm install
 npm test           # tests por la API pública, con piezas simuladas
 npm run typecheck
 npm run build      # genera dist/, que carga la demo
-python3 -m http.server 8765   # y abre http://localhost:8765/demo/ en el móvil o con el ancho de un móvil
+python3 -m http.server 8765 --bind 127.0.0.1   # solo en tu ordenador, nunca abierta a la red
 ```
+
+Abre http://localhost:8765/demo/ con el ancho de un móvil. Para verla en el móvil Android conectado por USB, sin exponerla a la wifi: `adb reverse tcp:8765 tcp:8765` y abre la misma dirección en el Chrome del móvil.
 
 La demo usa un chip y un vídeo simulados (datos de ejemplo de «Lucía Martín Pérez»). Con TalkBack activado se oyen los avisos, y en Chrome para Android vibra; en pantalla aparece también el nombre de cada vibración.
 

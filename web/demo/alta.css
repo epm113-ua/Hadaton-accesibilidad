@@ -18,6 +18,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; font-family: var(--fuente); color: var(--negro); background: var(--blanco); line-height: 1.4; }
 
@@ -64,6 +65,7 @@ body { margin: 0; font-family: var(--fuente); color: var(--negro); background: v
 .hdn-codigo { position: relative; margin: 8px 0 26px; }
 .hdn-codigo__campo { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; border: 0; }
 .hdn-codigo__casillas { display: flex; justify-content: center; gap: 10px; pointer-events: none; }
+.hdn-ayuda-campo { margin: 10px 0 0; min-height: 1.3em; text-align: center; color: var(--texto-ayuda); font-size: 0.95rem; }
 .hdn-codigo__casilla { width: 42px; height: 44px; background: var(--campo); border-radius: 3px; display: grid; place-items: center; font-size: 1.3rem; }
 
 /* Tarjeta informativa */
@@ -72,8 +74,9 @@ body { margin: 0; font-family: var(--fuente); color: var(--negro); background: v
 .hdn-datos { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; font-size: 1.05rem; }
 .hdn-datos dt { color: var(--texto-ayuda); }
 .hdn-datos dd { margin: 0; }
-.hdn-verificacion { margin: 16px 0 0; font-size: 1.1rem; }
-.hdn-verificacion--ok::before { content: '✓'; display: inline-grid; place-items: center; width: 24px; height: 24px; margin-right: 10px; border: 2px solid var(--verde-check); border-radius: 50%; color: var(--verde-check); font-size: 0.85rem; font-weight: 700; }
+.hdn-dni-leido { margin: 16px 0 0; font-size: 1.1rem; }
+.hdn-aceptada { margin: 4px 0 0; font-size: 1.1rem; }
+.hdn-check::before { content: '✓'; display: inline-grid; place-items: center; width: 24px; height: 24px; margin-right: 10px; border: 2px solid var(--verde-check); border-radius: 50%; color: var(--verde-check); font-size: 0.85rem; font-weight: 700; }
 
 /* Botón flotante de ayuda */
 .alta-ayuda { position: fixed; right: 18px; bottom: 22px; width: 58px; height: 58px; display: grid; place-items: center; border-radius: 50%; background: var(--blanco); border: 1.5px solid var(--azul); color: var(--azul); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18); cursor: pointer; }

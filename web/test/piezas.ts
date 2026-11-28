@@ -23,6 +23,7 @@ export function piezasSimuladas() {
   const vibraciones: number[][] = [];
   const lecturas: LecturaPendiente[] = [];
   const grabaciones: { terminar(referencia: string): Promise<void> }[] = [];
+  let cancelaciones = 0;
 
   const puertos: Puertos = {
     anunciador: { anunciar: (texto, prioridad) => void anuncios.push({ texto, prioridad }) },
@@ -32,7 +33,7 @@ export function piezasSimuladas() {
         new Promise<LecturaChip>((resolve) => {
           lecturas.push({ can, avisos, responder: async (r) => { resolve(r); await esperar(); } });
         }),
-      cancelar: () => {},
+      cancelar: () => void cancelaciones++,
     },
     camaraCan: { leerCan: async () => null },
     videoIdentificacion: {
@@ -49,6 +50,7 @@ export function piezasSimuladas() {
     vibraciones,
     lecturas,
     grabaciones,
+    cancelaciones: () => cancelaciones,
     ultimoAnuncio: () => anuncios[anuncios.length - 1],
     ultimaVibracion: () => vibraciones[vibraciones.length - 1],
   };
