@@ -29,4 +29,4 @@ La lógica es la del prototipo de estados, con el nuevo orden: CAN → Lectura d
 - [ ] Un «Continuar» desactivado anuncia su motivo (por ejemplo, «Faltan dígitos del CAN»).
 - [ ] Con la firma comprobada, la pantalla de datos dice «DNI verificado»; si no, «DNI leído».
 - [ ] Al terminar se entrega el resultado: ruta usada, datos del chip, si la firma se comprobó y referencia del vídeo.
-- [ ] Hay tests por la API pública con puertos simulados: camino feliz, acciones no permitidas y ningún aviso de más de 40 celdas de braille.
+- [ ] Hay tests por la API pública con puertos simulados: camino feliz y acciones no permitidas.

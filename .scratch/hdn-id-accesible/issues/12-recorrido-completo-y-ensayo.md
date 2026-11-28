@@ -14,4 +14,3 @@
 - [ ] La pantalla del móvil se proyecta (scrcpy) con las vibraciones visibles en pantalla.
 - [ ] No se ve el número del DNI ni otros datos sensibles en la proyección.
 - [ ] Hay un clip de respaldo grabado de la lectura del chip.
-- [ ] El código queda congelado el domingo a las 20:00.
