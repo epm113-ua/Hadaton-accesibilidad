@@ -20,6 +20,19 @@ Entrega: lunes 30/11, a la 1 y poco más.
 | `prototipos/prototipo-estados-identificacion.html` | Prototipo anterior de la lógica de estados, con recorridos y señales hápticas. Su panel braille era del perfil sordociego, ya descartado; la lógica vigente está en `web/`. |
 | `scripts/` | Comprobación del prototipo (`node scripts/comprobar_prototipo.js prototipos/prototipo-estados-identificacion.html`) y capturas con Playwright. |
 
+## Cómo probar la demo
+
+```bash
+cd web
+npm install
+npm test           # tests por la API pública, con piezas simuladas
+npm run typecheck
+npm run build      # genera dist/, que carga la demo
+python3 -m http.server 8765   # y abre http://localhost:8765/demo/ en el móvil o con el ancho de un móvil
+```
+
+La demo usa un chip y un vídeo simulados (datos de ejemplo de «Lucía Martín Pérez»). Con TalkBack activado se oyen los avisos, y en Chrome para Android vibra; en pantalla aparece también el nombre de cada vibración.
+
 ## Reparto
 
 | Persona | Tickets, en orden |
