@@ -1,13 +1,4 @@
-import { arrancar } from '../src/index';
-import { boton, escribir, esperar, LUCIA, piezasSimuladas, titulo } from './piezas';
-
-function montar() {
-  document.body.innerHTML = '<main id="paso"></main>';
-  const contenedor = document.getElementById('paso')!;
-  const piezas = piezasSimuladas();
-  const sesion = arrancar(contenedor, { puertos: piezas.puertos });
-  return { contenedor, piezas, sesion };
-}
+import { boton, escribir, esperar, hastaAcercarElDni, LUCIA, montar, titulo } from './piezas';
 
 describe('Contratación asistida: identificación', () => {
   it('al arrancar presenta la lectura del chip con el foco en el título y dice qué va a pasar', () => {
@@ -68,7 +59,7 @@ describe('Contratación asistida: identificación', () => {
 
     lectura.avisos.chipDetectado();
     expect(piezas.ultimoAnuncio()).toEqual({ texto: 'Chip encontrado. No lo muevas.', prioridad: 'urgente' });
-    expect(piezas.ultimaVibracion()).toEqual([1200]);
+    expect(piezas.ultimaVibracion()).toEqual([100]); // un toque: la vibración larga podría mover el DNI
     expect(contenedor.querySelector('.hdn-estado')?.textContent).toBe('Chip encontrado. No lo muevas.');
     expect(boton(contenedor, 'Prefiero hacer una foto del DNI').hidden).toBe(true);
 
@@ -199,13 +190,6 @@ describe('Contratación asistida: identificación', () => {
     expect(piezas.grabaciones).toHaveLength(1);
   });
 });
-
-async function hastaAcercarElDni(contenedor: HTMLElement) {
-  boton(contenedor, 'Empezar').click();
-  escribir(contenedor.querySelector<HTMLInputElement>('input')!, '123456');
-  boton(contenedor, 'Continuar').click();
-  await esperar();
-}
 
 function datosVisibles(contenedor: HTMLElement): Record<string, string> {
   const pares: Record<string, string> = {};

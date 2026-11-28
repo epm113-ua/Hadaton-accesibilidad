@@ -1,7 +1,8 @@
 // Puente con la app Android (ticket 02): la web no puede leer el chip del DNI, así que lo hace la app.
 // La app expone window.HdnPuente (solo admite texto) y responde llamando a window.hdnNativo.recibir('<json>').
 import { datosDesdeDg1 } from './mrz';
-import type { AvisosLectura, LecturaChip, LectorChip, MotivoFallo, Vibrador } from './puertos';
+import { motivoPorNfc } from './logica';
+import type { AvisosLectura, EstadoNfc, LecturaChip, LectorChip, MotivoSinLectura, Vibrador } from './puertos';
 
 /** Lo que la app Android expone a la página como window.HdnPuente. */
 export interface PuenteNativo {
@@ -13,6 +14,8 @@ export interface PuenteNativo {
   /** «» si no hay ninguno guardado. */
   canGuardado(): string;
   guardarCan(can: string): void;
+  /** Abre los ajustes del móvil donde se activa el NFC. */
+  abrirAjustesNfc(): void;
 }
 
 /**
@@ -24,14 +27,11 @@ export type EventoNativo =
   | { tipo: 'chipDetectado' }
   | { tipo: 'leyendo' }
   | { tipo: 'lectura'; ok: true; dg1: string; firmaComprobada: boolean }
-  | { tipo: 'lectura'; ok: false; motivo: Exclude<MotivoFallo, 'cancelada'>; detalle?: string };
-
-export type EstadoNfc = 'activado' | 'apagado' | 'sinNfc';
+  | { tipo: 'lectura'; ok: false; motivo: MotivoSinLectura; detalle?: string };
 
 export interface Nativo {
   lectorChip: LectorChip;
   vibrador: Vibrador;
-  estadoNfc(): EstadoNfc;
   canGuardado(): string | null;
   guardarCan(can: string): void;
 }
@@ -72,10 +72,17 @@ export function conectarPuenteNativo(ventana: Window = window): Nativo | null {
   }
   (ventana as unknown as { hdnNativo: { recibir(json: string): void } }).hdnNativo = { recibir };
 
+  const estadoNfc = (): EstadoNfc => {
+    const estado = puente.estadoNfc();
+    return estado === 'activado' || estado === 'apagado' ? estado : 'sinNfc';
+  };
+
   return {
     lectorChip: {
       leer(can, avisos) {
         terminar({ ok: false, motivo: 'cancelada' }); // una lectura nueva sustituye a la anterior
+        const nfc = estadoNfc();
+        if (nfc !== 'activado') return Promise.resolve({ ok: false, motivo: motivoPorNfc(nfc) });
         return new Promise<LecturaChip>((resolve) => {
           pendiente = { avisos, terminar: resolve };
           puente.leerChip(can);
@@ -85,15 +92,13 @@ export function conectarPuenteNativo(ventana: Window = window): Nativo | null {
         puente.cancelarLectura();
         terminar({ ok: false, motivo: 'cancelada' });
       },
+      estadoNfc,
+      abrirAjustesNfc: () => puente.abrirAjustesNfc(),
     },
     vibrador: {
       vibrar(patron) {
         puente.vibrar(JSON.stringify(patron));
       },
-    },
-    estadoNfc() {
-      const estado = puente.estadoNfc();
-      return estado === 'activado' || estado === 'apagado' ? estado : 'sinNfc';
     },
     canGuardado: () => puente.canGuardado() || null,
     guardarCan: (can) => puente.guardarCan(can),

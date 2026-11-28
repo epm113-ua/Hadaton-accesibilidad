@@ -1,6 +1,6 @@
 // Pantallas de la identificación, con los componentes y textos del alta (en tú).
 // Solo construyen el DOM y traducen lo que hace la persona en acciones; la lógica decide qué pasa.
-import { canCompleto, LONGITUD_CAN, textoDniLeido, type Accion, type Estado, type Paso } from './logica';
+import { canCompleto, LONGITUD_CAN, leyendoChip, MOVIL_SIN_NFC, textoDniLeido, type Accion, type Estado, type Paso } from './logica';
 
 type Despachar = (accion: Accion) => void;
 
@@ -33,14 +33,24 @@ const botonSecundario = (texto: string, alPulsar: () => void) => boton('hdn-boto
 const botonFoto = (despachar: Despachar) =>
   botonSecundario('Prefiero hacer una foto del DNI', () => despachar({ tipo: 'usarFoto' }));
 
-export type Pantalla = 'inicio' | 'escribeCan' | 'acercaDni' | 'confirmaDatos' | 'video' | 'enviada' | 'terminada';
+export type Pantalla =
+  | 'inicio'
+  | 'escribeCan'
+  | 'acercaDni'
+  | 'nfcApagado'
+  | 'sinLectura'
+  | 'sinNfc'
+  | 'confirmaDatos'
+  | 'video'
+  | 'enviada'
+  | 'terminada';
 
 /**
  * Varios pasos comparten pantalla: al buscar y al leer el chip la persona sigue en «Acerca tu DNI al móvil»,
  * y mientras graba sigue en «Ahora, un breve vídeo». Así el foco no salta en mitad de una lectura.
  */
 export function pantallaDe(paso: Paso): Pantalla {
-  if (paso === 'buscaChip' || paso === 'leeChip') return 'acercaDni';
+  if (leyendoChip(paso)) return 'acercaDni';
   if (paso === 'grabando') return 'video';
   return paso;
 }
@@ -49,17 +59,38 @@ export function pantallaDe(paso: Paso): Pantalla {
 const LINEA_ESTADO: Partial<Record<Paso, string>> = {
   buscaChip: 'Buscando el chip…',
   leeChip: 'Chip encontrado. No lo muevas.',
+  leeDatos: 'Leyendo tus datos…',
   video: '',
   grabando: 'Grabando…',
 };
 
+/** La línea de estado: si la lectura acaba de fallar, el error (que así también se ve); si no, lo que está pasando. */
+function pintarLinea(linea: Element, estado: Estado) {
+  const texto = estado.error ?? LINEA_ESTADO[estado.paso];
+  if (texto === undefined) return;
+  linea.textContent = texto;
+  linea.classList.toggle('hdn-estado--error', estado.error !== null);
+}
+
+/** Error de un campo, con el estilo de los del alta: línea y texto rojos e icono «!». */
+function errorDeCampo(texto: string) {
+  return elemento('p', 'hdn-error-campo', texto);
+}
+
 /** Actualiza la pantalla actual sin repintarla ni mover el foco. */
 export function refrescar(contenedor: HTMLElement, estado: Estado) {
   const linea = contenedor.querySelector('.hdn-estado');
-  const texto = LINEA_ESTADO[estado.paso];
-  if (linea && texto !== undefined) linea.textContent = texto;
+  if (linea) pintarLinea(linea, estado);
   // Durante la lectura no se puede cambiar de idea: se oculta la opción de la foto, que ya no se acepta.
-  if (estado.paso === 'leeChip') contenedor.querySelector('.hdn-boton--secundario')?.setAttribute('hidden', '');
+  // Si la lectura falla y se vuelve a buscar el chip, la opción vuelve a estar.
+  if (pantallaDe(estado.paso) === 'acercaDni') {
+    contenedor.querySelector('.hdn-boton--secundario')?.toggleAttribute('hidden', estado.paso !== 'buscaChip');
+  }
+  // Un error de campo que ya no vale (por ejemplo, ahora faltan dígitos) se quita.
+  if (estado.error === null) {
+    contenedor.querySelector('.hdn-error-campo')?.remove();
+    contenedor.querySelector('.hdn-codigo')?.classList.remove('hdn-codigo--error');
+  }
   // Mientras graba, el botón sigue en su sitio (no se pierde el foco) pero ya no hace nada.
   if (estado.paso === 'grabando') contenedor.querySelector('.hdn-boton')?.setAttribute('aria-disabled', 'true');
 }
@@ -103,8 +134,13 @@ export function pintar(contenedor: HTMLElement, estado: Estado, despachar: Despa
       cuerpo.push(
         elemento('p', 'hdn-texto', negrita('Son los 6 números'), ' que aparecen abajo a la derecha, en la cara de tu foto.'),
         campo.nodo,
-        continuar,
       );
+      // El chip ha rechazado el CAN: el error se ve bajo las casillas, además de anunciarse.
+      if (estado.error) {
+        campo.nodo.classList.add('hdn-codigo--error');
+        cuerpo.push(errorDeCampo(estado.error));
+      }
+      cuerpo.push(continuar);
       break;
     }
 
@@ -112,8 +148,38 @@ export function pintar(contenedor: HTMLElement, estado: Estado, despachar: Despa
       h1.textContent = 'Acerca tu DNI al móvil';
       cuerpo.push(
         elemento('p', 'hdn-texto', 'Apóyalo en la parte de atrás del móvil y ', negrita('no lo muevas hasta que vibre dos veces.')),
-        elemento('p', 'hdn-estado', LINEA_ESTADO[estado.paso] ?? ''),
+        lineaDeEstado(estado),
         botonFoto(despachar),
+      );
+      break;
+
+    case 'nfcApagado':
+      h1.textContent = 'Activa el NFC de tu móvil';
+      cuerpo.push(
+        elemento('p', 'hdn-texto', 'Para leer el chip, tu móvil necesita el NFC. ', negrita('Actívalo en los ajustes y vuelve aquí.')),
+        botonPrincipal('Abrir ajustes', () => despachar({ tipo: 'abrirAjustesNfc' })),
+        botonSecundario('Ya lo he activado', () => despachar({ tipo: 'reintentarLectura' })),
+      );
+      break;
+
+    case 'sinLectura':
+      h1.textContent = 'No hemos podido leer el chip';
+      cuerpo.push(
+        elemento(
+          'p',
+          'hdn-texto',
+          'Lo hemos intentado varias veces. ',
+          negrita('Puedes seguir con una foto de tu DNI.'),
+        ),
+        botonPrincipal('Hacer una foto del DNI', () => despachar({ tipo: 'usarFoto' })),
+      );
+      break;
+
+    case 'sinNfc':
+      h1.textContent = 'Tu móvil no puede leer el chip';
+      cuerpo.push(
+        elemento('p', 'hdn-texto', `${MOVIL_SIN_NFC} `, negrita('Puedes seguir con una foto de tu DNI.')),
+        botonPrincipal('Hacer una foto del DNI', () => despachar({ tipo: 'usarFoto' })),
       );
       break;
 
@@ -147,7 +213,7 @@ export function pintar(contenedor: HTMLElement, estado: Estado, despachar: Despa
           'Sujeta el móvil a la altura de tu cara, con la pantalla hacia ti. ',
           negrita('Te guiaremos con la voz y vibraciones.'),
         ),
-        elemento('p', 'hdn-estado', LINEA_ESTADO[estado.paso] ?? ''),
+        lineaDeEstado(estado),
         botonPrincipal('Empezar el vídeo', () => despachar({ tipo: 'empezarVideo' })),
       );
       break;
@@ -166,6 +232,12 @@ export function pintar(contenedor: HTMLElement, estado: Estado, despachar: Despa
 
   contenedor.replaceChildren(h1, ...cuerpo);
   return h1;
+}
+
+function lineaDeEstado(estado: Estado) {
+  const linea = elemento('p', 'hdn-estado');
+  pintarLinea(linea, estado);
+  return linea;
 }
 
 /** Seis casillas a la vista; para el lector de pantalla, un único campo «CAN, 6 dígitos» con su ayuda. */

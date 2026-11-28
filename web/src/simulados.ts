@@ -1,6 +1,7 @@
 // Puertos simulados para la demo en el navegador: un chip y un vídeo que responden solos, con datos de ejemplo.
 // Los tickets 02 (lectura real del chip) y 03 (guiado de la cara) los sustituyen por los de verdad.
-import type { CamaraCan, DatosChip, LectorChip, VideoIdentificacion } from './puertos';
+import { motivoPorNfc } from './logica';
+import type { CamaraCan, DatosChip, EstadoNfc, LectorChip, MotivoSinLectura, VideoIdentificacion } from './puertos';
 
 export const DATOS_DE_EJEMPLO: DatosChip = {
   nombre: 'Lucía',
@@ -14,21 +15,42 @@ export const DATOS_DE_EJEMPLO: DatosChip = {
 
 const pausa = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
+export interface OpcionesLectorSimulado {
+  firmaComprobada?: boolean;
+  datos?: DatosChip;
+  /** Fallos que da cada lectura, en orden, antes de leer bien (para ensayar los avisos). */
+  fallos?: MotivoSinLectura[];
+  /** Estado inicial del NFC. «Abrir ajustes» lo activa, como si la persona lo encendiera. */
+  nfc?: EstadoNfc;
+}
+
 /** El chip «aparece» al cabo de un momento y se lee unos segundos después. */
-export function lectorChipSimulado(opciones: { firmaComprobada?: boolean; datos?: DatosChip } = {}): LectorChip {
+export function lectorChipSimulado(opciones: OpcionesLectorSimulado = {}): LectorChip {
   let cancelado = false;
+  let nfc: EstadoNfc = opciones.nfc ?? 'activado';
+  const fallos = [...(opciones.fallos ?? [])];
   return {
     async leer(_can, avisos) {
       cancelado = false;
+      if (nfc !== 'activado') return { ok: false, motivo: motivoPorNfc(nfc) };
       await pausa(2000);
-      if (cancelado) return { ok: false, motivo: 'error' };
+      if (cancelado) return { ok: false, motivo: 'cancelada' };
       avisos.chipDetectado();
-      await pausa(2500);
-      if (cancelado) return { ok: false, motivo: 'error' };
+      await pausa(800);
+      if (cancelado) return { ok: false, motivo: 'cancelada' };
+      avisos.leyendo?.();
+      await pausa(1700);
+      if (cancelado) return { ok: false, motivo: 'cancelada' };
+      const fallo = fallos.shift();
+      if (fallo) return { ok: false, motivo: fallo };
       return { ok: true, datos: opciones.datos ?? DATOS_DE_EJEMPLO, firmaComprobada: opciones.firmaComprobada ?? true };
     },
     cancelar() {
       cancelado = true;
+    },
+    estadoNfc: () => nfc,
+    abrirAjustesNfc() {
+      if (nfc === 'apagado') nfc = 'activado';
     },
   };
 }

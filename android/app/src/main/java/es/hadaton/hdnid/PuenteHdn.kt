@@ -1,10 +1,16 @@
 package es.hadaton.hdnid
 
 import android.app.Activity
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.nfc.NfcAdapter
 import android.nfc.Tag
+import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
+import android.util.Log
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import org.json.JSONArray
@@ -22,9 +28,27 @@ class PuenteHdn(private val actividad: Activity, private val vista: WebView) {
     private val vibracion = Vibracion(actividad)
     private val lector = LectorDni(actividad.assets, ::enviar)
 
-    /** CAN de la lectura en curso; null si no se está leyendo. */
-    @Volatile
+    /**
+     * CAN de la lectura en curso (null si no se está leyendo) y número de la última lectura que ha pedido la web.
+     * Van juntos bajo el cerrojo: si la web pide otra lectura justo cuando termina una, la nueva no se borra.
+     */
+    private val cerrojo = Any()
     private var canPendiente: String? = null
+    private var lecturaPedida = 0
+
+    /** Si se apaga el NFC mientras se busca el chip (por ejemplo, desde los ajustes rápidos), se avisa a la web. */
+    private val receptorNfc = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val estado = intent.getIntExtra(NfcAdapter.EXTRA_ADAPTER_STATE, NfcAdapter.STATE_ON)
+            if (estado != NfcAdapter.STATE_TURNING_OFF && estado != NfcAdapter.STATE_OFF) return
+            val habiaLectura = synchronized(cerrojo) {
+                val habia = canPendiente != null
+                canPendiente = null
+                habia
+            }
+            if (habiaLectura) enviar(LectorDni.fallo("nfcApagado", "NFC apagado durante la búsqueda"))
+        }
+    }
 
     @JavascriptInterface
     fun estadoNfc(): String {
@@ -34,13 +58,19 @@ class PuenteHdn(private val actividad: Activity, private val vista: WebView) {
 
     @JavascriptInterface
     fun leerChip(can: String) {
-        canPendiente = can
+        synchronized(cerrojo) {
+            canPendiente = can
+            lecturaPedida++
+        }
         actividad.runOnUiThread { activarLectura() }
     }
 
     @JavascriptInterface
     fun cancelarLectura() {
-        canPendiente = null
+        synchronized(cerrojo) {
+            canPendiente = null
+            lecturaPedida++
+        }
         lector.cancelar()
         actividad.runOnUiThread { desactivarLectura() }
     }
@@ -60,19 +90,38 @@ class PuenteHdn(private val actividad: Activity, private val vista: WebView) {
         if (can.matches(Regex("\\d{6}"))) preferencias.edit().putString("can", can).apply()
     }
 
+    /** Abre los ajustes del NFC; si el móvil no tiene esa pantalla, los de conexiones inalámbricas. */
+    @JavascriptInterface
+    fun abrirAjustesNfc() {
+        actividad.runOnUiThread {
+            runCatching { actividad.startActivity(Intent(Settings.ACTION_NFC_SETTINGS)) }
+                .recoverCatching { actividad.startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS)) }
+                .onFailure { Log.w(ETIQUETA, "No se han podido abrir los ajustes del NFC", it) }
+        }
+    }
+
     fun alReanudar() {
-        if (canPendiente != null) activarLectura()
+        val filtro = IntentFilter(NfcAdapter.ACTION_ADAPTER_STATE_CHANGED)
+        // Es un aviso protegido: solo lo puede enviar el servicio NFC del sistema, aunque el receptor quede exportado.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            actividad.registerReceiver(receptorNfc, filtro, Context.RECEIVER_EXPORTED)
+        } else {
+            actividad.registerReceiver(receptorNfc, filtro)
+        }
+        if (synchronized(cerrojo) { canPendiente != null }) activarLectura()
     }
 
     fun alPausar() {
+        runCatching { actividad.unregisterReceiver(receptorNfc) }
         desactivarLectura()
     }
 
     private fun activarLectura() {
         val adaptador = nfc
         if (adaptador == null || !adaptador.isEnabled) {
-            canPendiente = null
-            enviar(LectorDni.fallo("error", "NFC no disponible"))
+            synchronized(cerrojo) { canPendiente = null }
+            // No cuenta como fallo de lectura: la web pide activar el NFC (o, sin NFC, ofrece la foto del DNI).
+            enviar(if (adaptador == null) LectorDni.fallo("sinNfc", "Este móvil no tiene NFC") else LectorDni.fallo("nfcApagado", "NFC apagado"))
             return
         }
         val opciones = Bundle().apply { putInt(NfcAdapter.EXTRA_READER_PRESENCE_CHECK_DELAY, 1000) }
@@ -90,11 +139,18 @@ class PuenteHdn(private val actividad: Activity, private val vista: WebView) {
 
     /** Llega en un hilo del sistema NFC: aquí se puede bloquear mientras se lee el chip. */
     private fun alDetectar(tag: Tag) {
-        val can = canPendiente ?: return
-        if (lector.leerSiEsDni(tag, can)) {
-            canPendiente = null
-            actividad.runOnUiThread { desactivarLectura() }
+        val (can, esta) = synchronized(cerrojo) { (canPendiente ?: return) to lecturaPedida }
+        if (!lector.leerSiEsDni(tag, can)) return
+        // El resultado ya ha salido hacia la web, que puede haber pedido otra lectura: entonces no se toca nada.
+        val terminada = synchronized(cerrojo) {
+            if (lecturaPedida == esta) canPendiente = null
+            lecturaPedida == esta
         }
+        if (terminada) actividad.runOnUiThread { if (synchronized(cerrojo) { canPendiente == null }) desactivarLectura() }
+    }
+
+    private companion object {
+        const val ETIQUETA = "HdnPuente"
     }
 
     private fun enviar(evento: JSONObject) {

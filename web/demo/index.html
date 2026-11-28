@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="alta.css">
 </head>
 <body>
-  <!-- Réplica del paso 3/6 del alta, solo para la demo: datos de ejemplo, nada se envía a ningún sitio. -->
+  <!-- Réplica del paso 3/6 del alta, solo para la demo: datos de ejemplo (o los del DNI leído en la app), nada se envía a ningún sitio. -->
   <header class="alta-cabecera">
     <div class="alta-cabecera__textos">
       <p class="alta-cabecera__producto">Cuenta Online Sabadell</p>
@@ -55,13 +55,35 @@
   <div class="demo-vibracion" aria-hidden="true" id="vibracion"></div>
 
   <script type="module">
-    import { arrancar, anunciadorWeb, vibradorWeb } from '../dist/hdn-id.js';
+    import { arrancar, anunciadorWeb, conectarPuenteNativo, vibradorWeb } from '../dist/hdn-id.js';
     import { lectorChipSimulado, camaraCanSimulada, videoSimulado } from '../dist/simulados.js';
+    import { pintarConsejos } from './consejos.js';
 
     const paso = document.getElementById('paso');
     const verificar = document.getElementById('verificar');
     const anunciador = anunciadorWeb(document.body);
     let leida = false;
+
+    // Dentro de la app (ticket 07) se lee el chip de verdad; en un navegador, el chip es simulado.
+    const nativo = conectarPuenteNativo(window);
+    // Opciones para ensayar, en la dirección de la página:
+    //   ?vibracion=completa  vibra «quieto» 1,2 s al detectar el chip (por defecto, un toque corto)
+    //   ?fallos=dniSeparado,error  fallos del chip simulado, en orden (también canIncorrecto)
+    //   ?nfc=apagado | ?nfc=sinNfc  NFC del chip simulado
+    //   ?firma=no  el chip simulado se lee sin la firma comprobada («DNI leído»)
+    const parametros = new URLSearchParams(location.search);
+    // Solo se aceptan valores conocidos: uno mal escrito se ignora (y se avisa en la consola).
+    const FALLOS = ['canIncorrecto', 'dniSeparado', 'error', 'nfcApagado', 'sinNfc'];
+    const ESTADOS_NFC = ['activado', 'apagado', 'sinNfc'];
+    const fallos = (parametros.get('fallos') ?? '').split(',').filter(Boolean);
+    const nfc = parametros.get('nfc') ?? 'activado';
+    for (const desconocido of fallos.filter((f) => !FALLOS.includes(f))) console.warn(`?fallos: «${desconocido}» no existe. Valen: ${FALLOS.join(', ')}.`);
+    if (!ESTADOS_NFC.includes(nfc)) console.warn(`?nfc: «${nfc}» no existe. Valen: ${ESTADOS_NFC.join(', ')}.`);
+    const lectorChip = nativo?.lectorChip ?? lectorChipSimulado({
+      fallos: fallos.filter((f) => FALLOS.includes(f)),
+      nfc: ESTADOS_NFC.includes(nfc) ? nfc : 'activado',
+      firmaComprobada: parametros.get('firma') !== 'no',
+    });
 
     document.getElementById('leer').addEventListener('click', () => {
       leida = true;
@@ -71,9 +93,9 @@
       anunciador.anunciar('Documentación leída y aceptada.', 'normal');
     });
 
-    // Vibración real (Chrome para Android) y, además, visible en pantalla para la demo y el vídeo.
+    // Vibración real (la app o Chrome para Android) y, además, visible en pantalla para la demo y el vídeo.
     const NOMBRES = { atencion: 'Atención', buscando: 'Buscando', cerca: 'Cerca', quieto: 'Quieto', hecho: 'Hecho', error: 'Error' };
-    const vibracionReal = vibradorWeb();
+    const vibracionReal = nativo?.vibrador ?? vibradorWeb();
     const indicador = document.getElementById('vibracion');
     const vibrador = {
       vibrar(patron, senal) {
@@ -92,20 +114,23 @@
       }
       const sesion = arrancar(paso, {
         puertos: {
-          lectorChip: lectorChipSimulado(),
+          lectorChip,
           camaraCan: camaraCanSimulada(),
           videoIdentificacion: videoSimulado(),
           anunciador,
           vibrador,
         },
+        vibracionDuranteLectura: parametros.get('vibracion') === 'completa' ? 'completa' : 'toques',
       });
       sesion.escuchar('resultado', (resultado) => {
-        const siguiente = resultado.ruta === 'foto'
-          ? '<h1 class="hdn-titulo" tabindex="-1">Consejos para que tu foto salga perfecta</h1><p class="hdn-texto">Aquí sigue el proceso actual del alta, sin cambios.</p>'
-          : '<h1 class="hdn-titulo" tabindex="-1">Paso 4/6</h1><p class="hdn-texto">Aquí sigue el alta, fuera de esta demo.</p>';
-        paso.innerHTML = siguiente;
+        // Sin los datos del DNI: en la app son los de verdad.
+        console.info('HDN ID Accesible ha terminado por la ruta:', resultado.ruta);
+        if (resultado.ruta === 'foto') {
+          pintarConsejos(paso, anunciador).focus();
+          return;
+        }
+        paso.innerHTML = '<h1 class="hdn-titulo" tabindex="-1">Paso 4/6</h1><p class="hdn-texto">Aquí sigue el alta, fuera de esta demo.</p>';
         paso.querySelector('h1').focus();
-        console.info('Resultado de HDN ID Accesible', resultado);
       });
     });
   </script>

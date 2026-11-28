@@ -13,6 +13,7 @@ function puenteSimulado(estado = 'activado') {
     vibrar: (patron) => void llamadas.push(`vibrar:${patron}`),
     canGuardado: () => can,
     guardarCan: (c) => void (can = c),
+    abrirAjustesNfc: () => void llamadas.push('abrirAjustesNfc'),
   };
   const ventana = { HdnPuente: puente } as unknown as Window;
   /** Lo que hace la app: window.hdnNativo.recibir('<json>') */
@@ -99,10 +100,30 @@ describe('Puente con la app Android', () => {
   });
 
   it('dice si el NFC está activado, apagado o no existe', () => {
-    expect(conectarPuenteNativo(puenteSimulado('activado').ventana)!.estadoNfc()).toBe('activado');
-    expect(conectarPuenteNativo(puenteSimulado('apagado').ventana)!.estadoNfc()).toBe('apagado');
-    expect(conectarPuenteNativo(puenteSimulado('sinNfc').ventana)!.estadoNfc()).toBe('sinNfc');
-    expect(conectarPuenteNativo(puenteSimulado('raro').ventana)!.estadoNfc()).toBe('sinNfc');
+    const nfc = (estado: string) => conectarPuenteNativo(puenteSimulado(estado).ventana)!.lectorChip.estadoNfc();
+    expect(nfc('activado')).toBe('activado');
+    expect(nfc('apagado')).toBe('apagado');
+    expect(nfc('sinNfc')).toBe('sinNfc');
+    expect(nfc('raro')).toBe('sinNfc');
+  });
+
+  it.each([
+    ['apagado', 'nfcApagado'],
+    ['sinNfc', 'sinNfc'],
+  ])('con el NFC %s no pide leer a la app: la lectura termina como «%s»', async (estado, motivo) => {
+    const { ventana, llamadas } = puenteSimulado(estado);
+    const nativo = conectarPuenteNativo(ventana)!;
+
+    await expect(nativo.lectorChip.leer('123456', { chipDetectado: () => {} })).resolves.toEqual({ ok: false, motivo });
+    expect(llamadas).toEqual([]);
+  });
+
+  it('abre los ajustes del NFC en la app', () => {
+    const { ventana, llamadas } = puenteSimulado('apagado');
+
+    conectarPuenteNativo(ventana)!.lectorChip.abrirAjustesNfc();
+
+    expect(llamadas).toEqual(['abrirAjustesNfc']);
   });
 
   it('guarda el CAN en el móvil y lo recupera', () => {

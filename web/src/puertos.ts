@@ -35,9 +35,15 @@ export interface DniLeido {
 
 /**
  * Por qué no se leyó el chip. «dniSeparado» es el chip perdido a mitad de lectura;
- * «cancelada», que se paró a propósito (no cuenta como fallo).
+ * «nfcApagado» y «sinNfc», que el móvil no puede leer; «cancelada», que se paró a propósito.
+ * Solo «dniSeparado» y «error» cuentan como fallos de lectura.
  */
-export type MotivoFallo = 'canIncorrecto' | 'dniSeparado' | 'error' | 'cancelada';
+export type MotivoFallo = 'canIncorrecto' | 'dniSeparado' | 'error' | 'nfcApagado' | 'sinNfc' | 'cancelada';
+/** Una lectura que terminó sin datos y no porque se parase a propósito. */
+export type MotivoSinLectura = Exclude<MotivoFallo, 'cancelada'>;
+
+/** Si el móvil puede leer el chip ahora: con el NFC activado, apagado en los ajustes o sin NFC. */
+export type EstadoNfc = 'activado' | 'apagado' | 'sinNfc';
 
 export type LecturaChip = ({ ok: true } & DniLeido) | { ok: false; motivo: MotivoFallo };
 
@@ -52,6 +58,10 @@ export interface AvisosLectura {
 export interface LectorChip {
   leer(can: string, avisos: AvisosLectura): Promise<LecturaChip>;
   cancelar(): void;
+  /** Se consulta justo antes de buscar el chip. */
+  estadoNfc(): EstadoNfc;
+  /** Abre los ajustes del móvil donde se activa el NFC. */
+  abrirAjustesNfc(): void;
 }
 
 /** Cámara con reconocimiento de texto para leer el CAN del anverso. */

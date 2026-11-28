@@ -42,12 +42,14 @@
     const $ = (id) => document.getElementById(id);
     const anunciador = anunciadorWeb(document.body);
     const nativo = conectarPuenteNativo(window);
+    // Para comparar (ticket 07): ?vibracion=completa vibra «quieto» 1,2 s al detectar el chip; si no, un toque corto.
+    const vibracionCompleta = new URLSearchParams(location.search).get('vibracion') === 'completa';
     let racha = 0;
 
     const NOMBRES = { atencion: 'Atención', buscando: 'Buscando', cerca: 'Cerca', quieto: 'Quieto', hecho: 'Hecho', error: 'Error' };
-    function senal(nombre, aviso) {
+    function senal(nombre, aviso, prioridad = prioridadDe(nombre)) {
       nativo?.vibrador.vibrar(PATRONES[nombre], nombre);
-      anunciador.anunciar(aviso, prioridadDe(nombre));
+      anunciador.anunciar(aviso, prioridad);
       $('estado').textContent = aviso;
       const indicador = $('vibracion');
       indicador.textContent = '📳 ' + NOMBRES[nombre];
@@ -60,6 +62,8 @@
       canIncorrecto: 'Ese CAN no abre el chip. Revísalo.',
       dniSeparado: 'Se ha separado. Vuelve a apoyarlo.',
       error: 'No se ha podido leer. Otra vez.',
+      nfcApagado: 'Activa el NFC en los ajustes.',
+      sinNfc: 'Este móvil no puede leer el chip del DNI.',
       cancelada: 'Lectura cancelada.',
     };
     const fecha = (iso) => iso.split('-').reverse().join('/');
@@ -88,14 +92,14 @@
       $('estado').textContent = 'Abre esta página dentro de la app HDN ID Accesible: el navegador no puede leer el chip.';
     } else {
       $('can').value = nativo.canGuardado() ?? '';
-      const nfc = nativo.estadoNfc();
+      const nfc = nativo.lectorChip.estadoNfc();
       if (nfc === 'apagado') senal('error', 'Activa el NFC en los ajustes.');
-      if (nfc === 'sinNfc') senal('error', 'Este móvil no tiene NFC.');
+      if (nfc === 'sinNfc') senal('error', 'Este móvil no puede leer el chip del DNI.');
 
       $('leer').addEventListener('click', async () => {
         const can = $('can').value.trim();
         if (!canCompleto(can)) return senal('error', 'Faltan dígitos: el CAN tiene 6.');
-        if (nativo.estadoNfc() !== 'activado') return senal('error', 'Activa el NFC en los ajustes.');
+        if (nativo.lectorChip.estadoNfc() !== 'activado') return senal('error', 'Activa el NFC en los ajustes.');
         nativo.guardarCan(can);
         $('resultado').hidden = true;
         senal('buscando', 'Apoya el DNI detrás del móvil.');
@@ -103,7 +107,8 @@
         const lectura = await nativo.lectorChip.leer(can, {
           chipDetectado: () => {
             inicio = performance.now();
-            senal('quieto', 'Chip encontrado. No lo muevas.');
+            // El aviso es urgente con las dos vibraciones; solo cambia cuánto vibra.
+            senal(vibracionCompleta ? 'quieto' : 'atencion', 'Chip encontrado. No lo muevas.', 'urgente');
           },
           // El CAN ha abierto el chip. Solo se muestra: la voz no interrumpe el «No lo muevas».
           leyendo: () => { $('estado').textContent = 'CAN correcto. Leyendo tus datos…'; },

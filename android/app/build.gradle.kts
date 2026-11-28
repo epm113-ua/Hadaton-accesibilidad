@@ -49,7 +49,7 @@ android {
 
 val copiarWeb by tasks.registering(Copy::class) {
     from(rootProject.file("../web")) {
-        include("dist/**", "demo/*.html", "demo/*.css")
+        include("dist/**", "demo/*.html", "demo/*.css", "demo/*.js")
     }
     into(webGenerada.map { it.dir("web") })
 }

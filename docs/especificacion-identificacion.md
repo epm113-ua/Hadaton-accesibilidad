@@ -107,7 +107,7 @@ El botón flotante de ayuda que el alta ya tiene sigue siendo la **Ayuda humana*
 
 - Un único módulo web. Expone: arrancar con una configuración (idioma, datos que la persona escribió en el paso 2, si se ofrece la ruta de foto, puertos del dispositivo), suscribirse a eventos (cambio de pantalla, aviso, señal, petición de Ayuda humana, resultado) y cancelar.
 - Resultado: ruta usada (chip o foto); datos del chip con su firma y la foto del chip; si la firma se comprobó; qué campos coincidían con el paso 2; referencia de la prueba de vida.
-- Cinco puertos sustituibles: lector del chip (abrir con CAN, leer datos y foto, comprobar firma, avisar de chip detectado o perdido), cámara con reconocimiento de texto (leer el CAN del anverso con su posición), vibrador (reproducir un patrón), anunciador del lector de pantalla (prioridad normal o urgente) y vídeo-identificación (abrir, informar de la posición de la cara, grabar).
+- Cinco puertos sustituibles: lector del chip (abrir con CAN, leer datos y foto, comprobar firma, avisar de chip detectado o perdido, decir si el NFC está activado y abrir sus ajustes), cámara con reconocimiento de texto (leer el CAN del anverso con su posición), vibrador (reproducir un patrón), anunciador del lector de pantalla (prioridad normal o urgente) y vídeo-identificación (abrir, informar de la posición de la cara, grabar).
 
 ### Componente nativo
 
