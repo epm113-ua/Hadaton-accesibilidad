@@ -4,7 +4,9 @@ Equipo Hadatón · I Hackathon de Tecnologías Accesibles e Inclusivas (Alicante
 
 HDN ID Accesible es la **Contratación asistida**: una capa que se incluye en el alta que Sabadell ya tiene y hace accesible la identificación para personas con discapacidad visual, con voz y vibraciones. En lugar de fotografiar el DNI, la persona lo acerca al móvil y se lee su chip; el CAN se escribe o lo lee la cámara, y la vídeo-identificación se guía con voz y vibraciones.
 
-Entrega: lunes 30/11 a las 13:00.
+Perfiles: persona ciega (con TalkBack o VoiceOver) y persona con baja visión.
+
+Entrega: lunes 30/11, a la 1 y poco más.
 
 ## Qué hay aquí
 
@@ -14,7 +16,8 @@ Entrega: lunes 30/11 a las 13:00.
 | `docs/especificacion-identificacion.md` | Especificación de la identificación: historias de usuario, API, diseño idéntico al alta, pruebas y alcance. |
 | `docs/decisiones-del-diseno.md` | Registro de decisiones y hechos comprobados. |
 | `.scratch/hdn-id-accesible/issues/` | Los 13 tickets, numerados por dependencias, con responsable y criterios de aceptación. |
-| `prototipos/prototipo-estados-identificacion.html` | Prototipo de la lógica de estados (módulo puro), con recorridos, señales hápticas y braille. |
+| `web/` | HDN ID Accesible: el módulo web (API, lógica, pantallas), sus tests y la demo. |
+| `prototipos/prototipo-estados-identificacion.html` | Prototipo anterior de la lógica de estados, con recorridos y señales hápticas. Su panel braille era del perfil sordociego, ya descartado; la lógica vigente está en `web/`. |
 | `scripts/` | Comprobación del prototipo (`node scripts/comprobar_prototipo.js prototipos/prototipo-estados-identificacion.html`) y capturas con Playwright. |
 
 ## Reparto
@@ -27,7 +30,7 @@ Entrega: lunes 30/11 a las 13:00.
 | Financiero 1 | 04 → 06 → 11 |
 | Financiero 2 | 05 → 10 → 13 |
 
-El código se congela el domingo a las 20:00; el vídeo se graba el domingo por la noche.
+El vídeo se graba el domingo por la noche.
 
 ## Reglas para la demo
 
