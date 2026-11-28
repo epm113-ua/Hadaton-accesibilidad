@@ -15,7 +15,7 @@ Todas las pantallas llevan la cabecera «Hazte cliente de Banco Sabadell», el a
 
 La lógica es la del prototipo de estados, con el nuevo orden: CAN → Lectura del chip → confirmación → vídeo. Del prototipo:
 
-- **Estados:** `preparacion, practica, eligeCan, escribeCan, camaraCan, nfcApagado, buscaChip, leeChip, confirmaDatos, noCoincide, selfie, enviada, ayudaHumana, pausa`. La ruta de foto ya no es del módulo: devuelve el control al alta.
+- **Estados implementados** (`web/src/logica.ts`): `inicio, escribeCan, buscaChip, leeChip, confirmaDatos, video, grabando, enviada, terminada`. Los del prototipo que aún faltan (`camaraCan`, `nfcApagado`, `noCoincide`, `ayudaHumana`, `pausa`, los fallos de lectura) los añaden los tickets 07, 08 y 09. La ruta de foto no es del módulo: devuelve el control al alta.
 - **Señales (ms):** `atencion [100]`, `buscando [80,700,80,700,80]`, `cerca [60,110,60,110,60,110,60]`, `quieto [1200]`, `hecho [350,150,350]`, `error [120,100,120,100,120]`.
 - **Función pura:** recibe el estado y una acción y devuelve el nuevo estado, el aviso y la señal. Las acciones no permitidas se rechazan con un motivo.
 
