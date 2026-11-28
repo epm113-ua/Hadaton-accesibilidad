@@ -11,13 +11,13 @@ import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
 
 /**
- * Comprueba la firma del Estado sobre los datos del chip (autenticación pasiva, ICAO Doc 9303):
+ * Comprueba la firma del Estado sobre los datos del chip («passive authentication» en ICAO Doc 9303):
  *  1. el resumen del DG1 coincide con el que guarda el EF.SOD;
  *  2. la firma CMS del EF.SOD es válida con el certificado del firmante (DS) que lleva dentro;
  *  3. ese certificado DS está firmado por un certificado raíz del país (CSCA) de assets/csca/.
  * Solo si se cumplen las tres el DNI está «verificado». Sin CSCA en assets/csca/, nunca lo está.
  */
-class AutenticacionPasiva(private val assets: AssetManager) {
+class ComprobacionFirma(private val assets: AssetManager) {
 
     fun comprobar(sodCrudo: ByteArray, dg1Crudo: ByteArray): Boolean = try {
         val bc = Criptografia.bc

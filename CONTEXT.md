@@ -50,7 +50,7 @@ _Evitar_: Onfido, SDK
 
 **Lectura del chip**:
 Obtención de los datos y la foto guardados en el chip del DNI al acercarlo al móvil.
-_Evitar_: NFC, escaneo del DNI
+_Evitar_: NFC, escaneo del DNI (excepción: el ajuste del móvil se llama «NFC», así que se dice «Activa el NFC en los ajustes»)
 
 **CAN**:
 Número de seis dígitos impreso en el anverso del DNI que hace falta para abrir su chip. Si la persona no lo sabe, lo lee la cámara del anverso y se le dicta.

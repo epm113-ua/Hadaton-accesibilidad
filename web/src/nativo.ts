@@ -1,7 +1,7 @@
 // Puente con la app Android (ticket 02): la web no puede leer el chip del DNI, así que lo hace la app.
 // La app expone window.HdnPuente (solo admite texto) y responde llamando a window.hdnNativo.recibir('<json>').
 import { datosDesdeDg1 } from './mrz';
-import type { AvisosLectura, LecturaChip, LectorChip, Vibrador } from './puertos';
+import type { AvisosLectura, LecturaChip, LectorChip, MotivoFallo, Vibrador } from './puertos';
 
 /** Lo que la app Android expone a la página como window.HdnPuente. */
 export interface PuenteNativo {
@@ -15,11 +15,16 @@ export interface PuenteNativo {
   guardarCan(can: string): void;
 }
 
-/** Lo que la app envía a la página. El DG1 va en base64, tal como sale del chip. */
+/**
+ * Lo que la app envía a la página. El DG1 va en base64, tal como sale del chip.
+ * Si el chip se pierde a mitad, llega como lectura fallida con motivo «dniSeparado».
+ * «detalle» es el mensaje técnico del fallo, para depurar.
+ */
 export type EventoNativo =
   | { tipo: 'chipDetectado' }
+  | { tipo: 'leyendo' }
   | { tipo: 'lectura'; ok: true; dg1: string; firmaComprobada: boolean }
-  | { tipo: 'lectura'; ok: false; motivo: 'canIncorrecto' | 'dniSeparado' | 'error'; detalle?: string };
+  | { tipo: 'lectura'; ok: false; motivo: Exclude<MotivoFallo, 'cancelada'>; detalle?: string };
 
 export type EstadoNfc = 'activado' | 'apagado' | 'sinNfc';
 
@@ -53,6 +58,8 @@ export function conectarPuenteNativo(ventana: Window = window): Nativo | null {
     if (!pendiente) return;
     if (evento.tipo === 'chipDetectado') {
       pendiente.avisos.chipDetectado();
+    } else if (evento.tipo === 'leyendo') {
+      pendiente.avisos.leyendo?.();
     } else if (evento.ok) {
       try {
         terminar({ ok: true, datos: datosDesdeDg1(evento.dg1), firmaComprobada: evento.firmaComprobada });
@@ -68,7 +75,7 @@ export function conectarPuenteNativo(ventana: Window = window): Nativo | null {
   return {
     lectorChip: {
       leer(can, avisos) {
-        terminar({ ok: false, motivo: 'error' }); // una lectura nueva sustituye a la anterior
+        terminar({ ok: false, motivo: 'cancelada' }); // una lectura nueva sustituye a la anterior
         return new Promise<LecturaChip>((resolve) => {
           pendiente = { avisos, terminar: resolve };
           puente.leerChip(can);
@@ -76,7 +83,7 @@ export function conectarPuenteNativo(ventana: Window = window): Nativo | null {
       },
       cancelar() {
         puente.cancelarLectura();
-        terminar({ ok: false, motivo: 'error' });
+        terminar({ ok: false, motivo: 'cancelada' });
       },
     },
     vibrador: {

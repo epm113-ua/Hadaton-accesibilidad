@@ -43,7 +43,9 @@ class MainActivity : Activity() {
         puente = PuenteHdn(this, vista)
         vista.addJavascriptInterface(puente, "HdnPuente")
         setContentView(vista)
-        vista.loadUrl(intent.getStringExtra(EXTRA_PAGINA) ?: PAGINA_INICIAL)
+        // Solo se abren páginas de la propia app: el puente da acceso al chip y al CAN guardado.
+        val pedida = intent.getStringExtra(EXTRA_PAGINA)
+        vista.loadUrl(if (pedida != null && pedida.startsWith("https://$HOST/assets/")) pedida else PAGINA_INICIAL)
     }
 
     override fun onResume() {
