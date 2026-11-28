@@ -79,5 +79,4 @@ _Evitar_: invidente
 **Persona con baja visión**:
 Persona que usa información visual con ayudas como ampliación, contraste o letra grande. Es un perfil distinto de la persona ciega.
 
-**Persona sordociega**:
-Persona con discapacidad visual y auditiva a la vez que lee con línea braille.
+Solo hay dos perfiles: persona ciega y persona con baja visión.
