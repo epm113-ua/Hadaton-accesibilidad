@@ -1,4 +1,4 @@
-# App Android de la demo (tickets 02 y 03)
+# App Android de la demo (tickets 02, 03 y 07)
 
 Una vista web con las páginas de HDN ID Accesible y un puente nativo (`window.HdnPuente`) para lo que la web no puede hacer:
 
@@ -19,9 +19,12 @@ La app no pide permiso de Internet: ni los datos del DNI ni el vídeo salen del 
 2. Abre la carpeta `android/` en Android Studio (Koala o posterior; usa Gradle 8.7 y AGP 8.5).
 3. Conecta un Android con NFC (8.0 o posterior) y pulsa Run.
 
-La app abre la página mínima de lectura (`web/demo/lectura.html`). Para abrir la vídeo-identificación guiada:
+La app abre el recorrido completo (`web/demo/index.html`) con la Lectura del chip real. Para abrir otras páginas:
 
 ```bash
+# Página mínima de lectura (ticket 02)
+adb shell am start -n es.hadaton.hdnid/.MainActivity --es pagina https://appassets.androidplatform.net/assets/web/demo/lectura.html
+# Vídeo-identificación guiada (ticket 03)
 adb shell am start -n es.hadaton.hdnid/.MainActivity --es pagina https://appassets.androidplatform.net/assets/web/demo/cara.html
 ```
 
@@ -30,8 +33,30 @@ adb shell am start -n es.hadaton.hdnid/.MainActivity --es pagina https://appasse
 1. Activa el NFC del móvil y, para probarlo como una persona ciega, TalkBack.
 2. Escribe el CAN del DNI del escenario y pulsa «Leer el DNI». El CAN se queda guardado en el móvil.
 3. Quita la funda y apoya el DNI en la parte de atrás del móvil, donde está la antena NFC: suele estar en el centro o cerca de la cámara.
-4. Al detectar el chip, el móvil vibra y dice «Chip encontrado. No lo muevas.». Al terminar, dice «DNI verificado: …» o «DNI leído: …».
+4. Al detectar el chip, el móvil da un toque corto y dice «Chip encontrado. No lo muevas.». Al terminar, vibra dos veces y dice «DNI verificado: …» o «DNI leído: …».
 5. La página cuenta las lecturas seguidas sin fallo y cuánto tarda cada una. Hacen falta **diez seguidas** para hacerla en directo.
+
+## ¿Vibrar mientras se lee corta la lectura? (ticket 07)
+
+Por defecto, al detectar el chip el móvil solo da **un toque corto** (y dos vibraciones al terminar), para que la vibración no mueva el DNI. Hay que comprobar si la vibración larga de «quieto» (1,2 s) corta la lectura:
+
+1. En `lectura.html`, haz diez lecturas seguidas tal cual (toques).
+2. Abre `lectura.html?vibracion=completa` y haz otras diez:
+   ```bash
+   adb shell am start -n es.hadaton.hdnid/.MainActivity --es pagina "https://appassets.androidplatform.net/assets/web/demo/lectura.html?vibracion=completa"
+   ```
+3. Si con la vibración completa hay fallos («Se ha separado») que con toques no hay, se queda con toques. Si no hay diferencia, se puede usar la completa en el recorrido abriendo `index.html?vibracion=completa`.
+
+Apunta el resultado en `docs/decisiones-del-diseno.md` (la propuesta pendiente del 28/11).
+
+## Probar el recorrido completo con el chip real (criterio del ticket 07)
+
+1. Activa TalkBack. Abre la app: sale la réplica del paso 3/6. Pulsa «Leer», «Verificar identidad» y «Empezar».
+2. Escribe el CAN y pulsa «Continuar». Apoya el DNI: «Chip encontrado. No lo muevas.» y, al terminar, «¿Son correctos tus datos?» con tus datos reales. «DNI verificado» solo sale si la firma se ha comprobado.
+3. Separa el DNI a mitad de lectura: dice «Se ha separado el DNI. Vuelve a apoyarlo detrás del móvil.» y vuelve a buscarlo sin cambiar de pantalla.
+4. Con tres fallos de lectura sale «No hemos podido leer el chip»; «Hacer una foto del DNI» lleva a «Consejos para que tu foto salga perfecta».
+5. Un CAN equivocado vuelve a «Escribe el CAN de tu DNI» con el aviso y no cuenta como fallo de lectura.
+6. Apaga el NFC antes de «Continuar»: sale «Activa el NFC de tu móvil». «Abrir ajustes» abre los ajustes del NFC; actívalo, vuelve y pulsa «Ya lo he activado».
 
 ## Probar la vídeo-identificación guiada (criterio del ticket 03)
 
@@ -57,7 +82,7 @@ Esos certificados hay que ponerlos en `app/src/main/assets/csca/` (ver el `LEEME
 | Archivo | Qué hace |
 |---|---|
 | `MainActivity.kt` | Vista web que sirve `assets/` como `https://appassets.androidplatform.net/assets/…`, sin acceso a archivos ni a Internet. Solo abre páginas de la propia app y solo a ellas les da la cámara (imagen, sin micrófono). |
-| `PuenteHdn.kt` | `window.HdnPuente`: estado del NFC, leer y cancelar, vibrar, guardar el CAN. El contrato con la web está en `web/src/nativo.ts`. |
+| `PuenteHdn.kt` | `window.HdnPuente`: estado del NFC, abrir sus ajustes, leer y cancelar, vibrar, guardar el CAN. El contrato con la web está en `web/src/nativo.ts`. |
 | `LectorDni.kt` | Lectura del chip: PACE con el CAN, DG1 y EF.SOD. Avisa de «chip detectado» (solo si es un DNI) y de «leyendo» (el CAN lo ha abierto). Distingue el DNI separado, el CAN incorrecto y otros errores. |
 | `ComprobacionFirma.kt` | Las tres comprobaciones de la firma («passive authentication» de ICAO). |
 | `Criptografia.kt` | Bouncy Castle completo: el DNI usa curvas Brainpool que el de Android no trae. |

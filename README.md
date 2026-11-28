@@ -35,7 +35,14 @@ Abre http://localhost:8765/demo/ con el ancho de un móvil. Para verla en el mó
 
 La vídeo-identificación guiada (ticket 03) está aparte, en http://localhost:8765/demo/cara.html: usa la cámara frontal de verdad, detecta la cara en el propio móvil (MediaPipe, sin Internet) y graba 5 segundos que no salen del móvil.
 
-La demo usa un chip y un vídeo simulados (datos de ejemplo de «Lucía Martín Pérez»). Con TalkBack activado se oyen los avisos, y en Chrome para Android vibra; en pantalla aparece también el nombre de cada vibración.
+En el navegador, la demo usa un chip y un vídeo simulados (datos de ejemplo de «Lucía Martín Pérez»). Dentro de la app Android (`android/`), el mismo recorrido lee el chip de verdad. Con TalkBack activado se oyen los avisos, y en Chrome para Android vibra; en pantalla aparece también el nombre de cada vibración.
+
+Para ensayar los avisos en el navegador, añade a la dirección:
+
+- `?fallos=dniSeparado,error,error`: el chip simulado falla en ese orden (tres fallos llevan a «No hemos podido leer el chip»; también vale `canIncorrecto`);
+- `?nfc=apagado` o `?nfc=sinNfc`: el NFC simulado está apagado («Abrir ajustes» lo activa) o no existe;
+- `?firma=no`: el chip se lee sin la firma comprobada («DNI leído»);
+- `?vibracion=completa`: al detectar el chip vibra «quieto» 1,2 s en vez de un toque corto.
 
 ## Reparto
 
@@ -51,6 +58,7 @@ El vídeo se graba el domingo por la noche.
 
 ## Reglas para la demo
 
-- La réplica del alta funciona solo dentro de la app de la demo, nunca publicada en una web, con datos de ejemplo y la marca «Prototipo HDN». Nunca pide la clave personal real.
+- La réplica del alta funciona solo dentro de la app de la demo (o en local), nunca publicada en una web, con la marca «Prototipo HDN». Nunca pide la clave personal real.
+- Los datos de la réplica son de ejemplo. La única excepción es el DNI que se lee con la app: sus datos se ven en el móvil y no salen de él (la app no tiene permiso de Internet, y la página no los guarda ni los escribe en la consola).
 - No se suben al repositorio capturas con datos personales ni los documentos del banco.
 - Sin comprobar la firma del chip, el móvil dice «DNI leído», nunca «DNI verificado».

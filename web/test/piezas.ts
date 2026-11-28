@@ -1,6 +1,7 @@
 // Piezas simuladas para los tests: registran lo que la persona percibe (avisos y vibraciones)
 // y dejan que el test decida cuándo responde el chip o termina el vídeo.
-import type { AvisosLectura, DatosChip, LecturaChip, Prioridad, Puertos } from '../src/puertos';
+import { arrancar, type Configuracion } from '../src/index';
+import type { AvisosLectura, DatosChip, EstadoNfc, LecturaChip, Prioridad, Puertos } from '../src/puertos';
 
 export const LUCIA: DatosChip = {
   nombre: 'Lucía',
@@ -24,6 +25,8 @@ export function piezasSimuladas() {
   const lecturas: LecturaPendiente[] = [];
   const grabaciones: { terminar(referencia: string): Promise<void> }[] = [];
   let cancelaciones = 0;
+  let ajustesAbiertos = 0;
+  let nfc: EstadoNfc = 'activado';
 
   const puertos: Puertos = {
     anunciador: { anunciar: (texto, prioridad) => void anuncios.push({ texto, prioridad }) },
@@ -34,6 +37,8 @@ export function piezasSimuladas() {
           lecturas.push({ can, avisos, responder: async (r) => { resolve(r); await esperar(); } });
         }),
       cancelar: () => void cancelaciones++,
+      estadoNfc: () => nfc,
+      abrirAjustesNfc: () => void ajustesAbiertos++,
     },
     camaraCan: { leerCan: async () => null },
     videoIdentificacion: {
@@ -52,6 +57,8 @@ export function piezasSimuladas() {
     lecturas,
     grabaciones,
     cancelaciones: () => cancelaciones,
+    ajustesAbiertos: () => ajustesAbiertos,
+    ponerNfc: (estado: EstadoNfc) => void (nfc = estado),
     ultimoAnuncio: () => anuncios[anuncios.length - 1],
     ultimaVibracion: () => vibraciones[vibraciones.length - 1],
   };
@@ -73,4 +80,21 @@ export function titulo(contenedor: HTMLElement): string {
 export function escribir(campo: HTMLInputElement, valor: string) {
   campo.value = valor;
   campo.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+/** Arranca la identificación en una página vacía con piezas simuladas. */
+export function montar(opciones: Omit<Configuracion, 'puertos'> = {}) {
+  document.body.innerHTML = '<main id="paso"></main>';
+  const contenedor = document.getElementById('paso')!;
+  const piezas = piezasSimuladas();
+  const sesion = arrancar(contenedor, { puertos: piezas.puertos, ...opciones });
+  return { contenedor, piezas, sesion };
+}
+
+/** Del inicio a «Acerca tu DNI al móvil» con el CAN 123456. */
+export async function hastaAcercarElDni(contenedor: HTMLElement, can = '123456') {
+  boton(contenedor, 'Empezar').click();
+  escribir(contenedor.querySelector<HTMLInputElement>('input')!, can);
+  boton(contenedor, 'Continuar').click();
+  await esperar();
 }

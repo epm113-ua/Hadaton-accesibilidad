@@ -113,7 +113,7 @@ class MainActivity : Activity() {
         const val EXTRA_PAGINA = "pagina"
         private const val PEDIR_CAMARA = 1
 
-        /** Página mínima del ticket 02. La demo completa está en .../web/demo/index.html */
-        const val PAGINA_INICIAL = "https://$HOST/assets/web/demo/lectura.html"
+        /** El recorrido completo (ticket 07). La página mínima de lectura del ticket 02 es .../web/demo/lectura.html */
+        const val PAGINA_INICIAL = "https://$HOST/assets/web/demo/index.html"
     }
 }
