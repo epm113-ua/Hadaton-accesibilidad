@@ -10,7 +10,7 @@
 - ¿El consentimiento de datos biométricos cubre los datos y la foto que se leen del chip del DNI?
 
 **2. Documento de respuestas** para el turno de preguntas. Cada respuesta ocupa como mucho dos frases y lleva su fuente. Las preguntas:
-- ¿Qué hacéis que Entrust no haga ya? Entrust ya declara accesible su captura y ya lee el chip. Lo nuestro: guía no visual con vibraciones, la persona oye los datos que recibe el banco y atención a personas sordociegas.
+- ¿Qué hacéis que Entrust no haga ya? Entrust ya declara accesible su captura y ya lee el chip. Lo nuestro: guía no visual con vibraciones y que la persona oiga los datos que recibe el banco.
 - ¿Esto cumple con el SEPBLAC? Hoy el chip se suma a las fotos. La ruta de foto sigue disponible.
 - ¿Por qué no se teclea el CAN en directo?
 - ¿Y si el móvil no tiene NFC?

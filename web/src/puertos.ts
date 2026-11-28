@@ -1,0 +1,65 @@
+// Puertos: lo que HDN ID Accesible necesita del dispositivo y del proveedor de identificación.
+// El alta (o la demo) entrega una implementación de cada uno; los tests entregan versiones simuladas.
+
+export type Prioridad = 'normal' | 'urgente';
+
+/** Lector de pantalla: TalkBack en Android o VoiceOver en iPhone. */
+export interface Anunciador {
+  anunciar(texto: string, prioridad: Prioridad): void;
+}
+
+/** Las seis señales hápticas: cada aviso lleva una. */
+export type Senal = 'atencion' | 'buscando' | 'cerca' | 'quieto' | 'hecho' | 'error';
+
+/** Vibrador del móvil. El patrón alterna vibración y pausa, en milisegundos; la señal dice qué significa. */
+export interface Vibrador {
+  vibrar(patron: readonly number[], senal: Senal): void;
+}
+
+/** Datos personales leídos del chip del DNI. Fechas en formato AAAA-MM-DD. */
+export interface DatosChip {
+  nombre: string;
+  primerApellido: string;
+  segundoApellido: string;
+  numeroDni: string;
+  fechaNacimiento: string;
+  caducidad: string;
+  nacionalidad: string;
+}
+
+/** Un DNI leído: sus datos y si se pudo comprobar la firma del Estado sobre ellos. */
+export interface DniLeido {
+  datos: DatosChip;
+  firmaComprobada: boolean;
+}
+
+export type LecturaChip = ({ ok: true } & DniLeido) | { ok: false; motivo: 'canIncorrecto' | 'dniSeparado' | 'error' };
+
+export interface AvisosLectura {
+  /** El chip ha respondido: empieza la lectura y el DNI no debe moverse. */
+  chipDetectado(): void;
+}
+
+/** Lectura del chip del DNI (PACE con CAN). En la app, un puente nativo. */
+export interface LectorChip {
+  leer(can: string, avisos: AvisosLectura): Promise<LecturaChip>;
+  cancelar(): void;
+}
+
+/** Cámara con reconocimiento de texto para leer el CAN del anverso. */
+export interface CamaraCan {
+  leerCan(): Promise<string | null>;
+}
+
+/** Vídeo-identificación del proveedor (prueba de vida). */
+export interface VideoIdentificacion {
+  grabar(): Promise<{ referencia: string }>;
+}
+
+export interface Puertos {
+  lectorChip: LectorChip;
+  camaraCan: CamaraCan;
+  vibrador: Vibrador;
+  anunciador: Anunciador;
+  videoIdentificacion: VideoIdentificacion;
+}

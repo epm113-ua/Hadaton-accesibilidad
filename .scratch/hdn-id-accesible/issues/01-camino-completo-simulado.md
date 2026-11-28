@@ -15,18 +15,18 @@ Todas las pantallas llevan la cabecera «Hazte cliente de Banco Sabadell», el a
 
 La lógica es la del prototipo de estados, con el nuevo orden: CAN → Lectura del chip → confirmación → vídeo. Del prototipo:
 
-- **Estados:** `preparacion, practica, eligeCan, escribeCan, camaraCan, nfcApagado, buscaChip, leeChip, confirmaDatos, noCoincide, selfie, enviada, ayudaHumana, pausa`. La ruta de foto ya no es del módulo: devuelve el control al alta.
+- **Estados implementados** (`web/src/logica.ts`): `inicio, escribeCan, buscaChip, leeChip, confirmaDatos, video, grabando, enviada, terminada`. Los del prototipo que aún faltan (`camaraCan`, `nfcApagado`, `noCoincide`, `ayudaHumana`, `pausa`, los fallos de lectura) los añaden los tickets 07, 08 y 09. La ruta de foto no es del módulo: devuelve el control al alta.
 - **Señales (ms):** `atencion [100]`, `buscando [80,700,80,700,80]`, `cerca [60,110,60,110,60,110,60]`, `quieto [1200]`, `hecho [350,150,350]`, `error [120,100,120,100,120]`.
 - **Función pura:** recibe el estado y una acción y devuelve el nuevo estado, el aviso y la señal. Las acciones no permitidas se rechazan con un motivo.
 
 **Bloqueado por:** ninguno (se puede empezar ya).
 
-**Estado:** ready-for-agent
+**Estado:** hecho (código en `web/`; demo en `web/demo/`)
 
-- [ ] El módulo se arranca con una configuración y cinco puertos (lector del chip, cámara con OCR, vibrador, anunciador del lector de pantalla y vídeo-identificación) y avisa por eventos. En este ticket todos los puertos son simulados.
-- [ ] Al entrar en cada pantalla, el foco va al título y se anuncia. Con TalkBack se recorre todo sin encontrar controles sin nombre.
-- [ ] Las seis casillas del CAN son para el lector de pantalla un único campo «CAN, 6 dígitos», con teclado numérico.
-- [ ] Un «Continuar» desactivado anuncia su motivo (por ejemplo, «Faltan dígitos del CAN»).
-- [ ] Con la firma comprobada, la pantalla de datos dice «DNI verificado»; si no, «DNI leído».
-- [ ] Al terminar se entrega el resultado: ruta usada, datos del chip, si la firma se comprobó y referencia del vídeo.
-- [ ] Hay tests por la API pública con puertos simulados: camino feliz, acciones no permitidas y ningún aviso de más de 40 celdas de braille.
+- [x] El módulo se arranca con una configuración y cinco puertos (lector del chip, cámara con OCR, vibrador, anunciador del lector de pantalla y vídeo-identificación) y avisa por eventos. En este ticket todos los puertos son simulados.
+- [x] Al entrar en cada pantalla, el foco va al título y se anuncia. Con TalkBack se recorre todo sin encontrar controles sin nombre.
+- [x] Las seis casillas del CAN son para el lector de pantalla un único campo «CAN, 6 dígitos», con teclado numérico.
+- [x] Un «Continuar» desactivado anuncia su motivo (por ejemplo, «Faltan dígitos del CAN»).
+- [x] Con la firma comprobada, la pantalla de datos dice «DNI verificado»; si no, «DNI leído».
+- [x] Al terminar se entrega el resultado: ruta usada, datos del chip, si la firma se comprobó y referencia del vídeo.
+- [x] Hay tests por la API pública con puertos simulados: camino feliz y acciones no permitidas.

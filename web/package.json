@@ -1,0 +1,19 @@
+{
+  "name": "hdn-id-accesible",
+  "version": "0.1.0",
+  "description": "Contratación asistida: capa accesible de la identificación del alta (lectura del chip del DNI, voz y vibraciones).",
+  "private": true,
+  "type": "module",
+  "main": "dist/hdn-id.js",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "esbuild src/index.ts --bundle --format=esm --target=es2020 --outfile=dist/hdn-id.js && esbuild src/simulados.ts --bundle --format=esm --target=es2020 --outfile=dist/simulados.js"
+  },
+  "devDependencies": {
+    "esbuild": "^0.24.2",
+    "jsdom": "^25.0.1",
+    "typescript": "^5.9.3",
+    "vitest": "^2.1.9"
+  }
+}

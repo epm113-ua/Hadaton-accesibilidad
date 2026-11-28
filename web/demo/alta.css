@@ -1,0 +1,89 @@
+/* Réplica del diseño del alta de Sabadell, medida en capturas del 28/11/2026 (colores aproximados).
+   Pendiente (ticket 05): confirmar tipografía y colores en el CSS de la página real. */
+:root {
+  --negro: #000;
+  --blanco: #fff;
+  --banda: #fafafa;
+  --separador: #e0e0e0;
+  --campo: #f5f5f5;
+  --borde-campo: #9f9f9f;
+  --texto-ayuda: #767676;
+  --azul: #006efc;
+  --azul-desactivado: #97c6fe;
+  --enlace: #1a68cc;
+  --error: #9a0f2e;
+  --verde: #219c41;
+  --verde-check: #3c8b54;
+  --fuente: Roboto, 'Helvetica Neue', Arial, sans-serif;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; font-family: var(--fuente); color: var(--negro); background: var(--blanco); line-height: 1.4; }
+
+/* Cabecera negra */
+.alta-cabecera { background: var(--negro); color: var(--blanco); display: flex; align-items: center; gap: 12px; padding: 18px 18px 18px 18px; }
+.alta-cabecera__textos { flex: 1; }
+.alta-cabecera__producto { margin: 0; font-size: 1rem; }
+.alta-cabecera__titulo { margin: 0; font-size: 1.15rem; font-weight: 700; }
+.alta-cabecera__cerrar { background: none; border: 0; color: var(--blanco); width: 44px; height: 44px; font-size: 1.9rem; line-height: 1; cursor: pointer; }
+.alta-prototipo { display: inline-block; margin-top: 4px; font-size: 0.7rem; letter-spacing: 0.04em; color: #bdbdbd; border: 1px solid #555; border-radius: 3px; padding: 0 5px; }
+
+/* Banda de progreso con anillo «3/6» */
+.alta-progreso { background: var(--banda); border-bottom: 3px solid var(--separador); display: flex; align-items: center; gap: 20px; padding: 10px 20px; }
+.alta-anillo { position: relative; width: 44px; height: 44px; flex: none; }
+.alta-anillo svg { width: 44px; height: 44px; transform: rotate(-90deg); }
+.alta-anillo span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 0.8rem; }
+.alta-progreso__paso { margin: 0; font-size: 1.05rem; font-weight: 700; }
+
+/* Contenido */
+.alta-contenido { padding: 22px 13px 120px; max-width: 560px; }
+.hdn-titulo { font-size: 1.75rem; line-height: 1.2; font-weight: 700; margin: 6px 0 18px; outline: none; }
+.hdn-texto { font-size: 1.05rem; margin: 0 0 18px; }
+.hdn-subtitulo { font-size: 1.1rem; font-weight: 700; margin: 26px 0 14px; }
+.hdn-estado { font-size: 1.05rem; color: var(--texto-ayuda); min-height: 1.4em; margin: 0 0 18px; }
+
+/* Lista con iconos de línea */
+.hdn-lista { list-style: none; margin: 0 0 24px; padding: 0; }
+.hdn-lista li { position: relative; padding-left: 40px; margin-bottom: 14px; font-size: 1.05rem; }
+/* Iconos de línea como los del alta (candado, documento, número, cámara). Decorativos: el texto lo dice todo. */
+.hdn-lista li::before { content: ''; position: absolute; left: 0; top: 0; width: 26px; height: 26px; background-repeat: no-repeat; background-position: center; background-size: 26px 26px; }
+.hdn-lista__candado::before { background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7'><rect x='5' y='10' width='14' height='11' rx='1.5'/><path d='M8 10V7a4 4 0 0 1 8 0v3'/><circle cx='12' cy='15.5' r='1.3'/></svg>"); }
+.hdn-lista__dni::before { background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7'><rect x='3' y='5' width='18' height='14' rx='1.5'/><circle cx='9' cy='11' r='2'/><path d='M6 16c.6-1.6 1.7-2.4 3-2.4s2.4.8 3 2.4M14 10h4M14 13h4'/></svg>"); }
+.hdn-lista__numero::before { background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7'><rect x='3' y='5' width='18' height='14' rx='1.5'/><path d='M6 9h6M6 12h4M13 16h5'/></svg>"); }
+.hdn-lista__camara::before { background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7'><path d='M3.5 8h3.5l2-2.5h6L17 8h3.5v11h-17z'/><circle cx='12' cy='13.5' r='3.5'/></svg>"); }
+
+/* Botones */
+.hdn-boton { display: block; width: 100%; min-height: 52px; margin: 18px 0 0; border: 0; border-radius: 4px; background: var(--azul); color: var(--blanco); font: inherit; font-size: 1.05rem; box-shadow: 0 6px 14px rgba(0, 110, 252, 0.25); cursor: pointer; }
+.hdn-boton[aria-disabled='true'] { background: var(--azul-desactivado); box-shadow: none; }
+.hdn-boton--secundario { background: var(--blanco); color: var(--enlace); border: 1px solid var(--enlace); box-shadow: none; }
+.hdn-boton:focus-visible, .hdn-codigo__campo:focus-visible + .hdn-codigo__casillas { outline: 3px solid var(--negro); outline-offset: 3px; }
+.hdn-enlace { display: block; margin: 22px auto 0; background: none; border: 0; color: var(--enlace); font: inherit; font-size: 1.05rem; text-align: center; cursor: pointer; }
+
+/* Código de seis casillas (como «Valida tu número de móvil») */
+.hdn-codigo { position: relative; margin: 8px 0 26px; }
+.hdn-codigo__campo { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; border: 0; }
+.hdn-codigo__casillas { display: flex; justify-content: center; gap: 10px; pointer-events: none; }
+.hdn-ayuda-campo { margin: 10px 0 0; min-height: 1.3em; text-align: center; color: var(--texto-ayuda); font-size: 0.95rem; }
+.hdn-codigo__casilla { width: 42px; height: 44px; background: var(--campo); border-radius: 3px; display: grid; place-items: center; font-size: 1.3rem; }
+
+/* Tarjeta informativa */
+.hdn-tarjeta { background: var(--campo); border-radius: 4px; padding: 20px 24px; margin: 0 0 8px; }
+.hdn-tarjeta__titulo { margin: 0 0 6px; font-size: 1.05rem; font-weight: 700; }
+.hdn-datos { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; font-size: 1.05rem; }
+.hdn-datos dt { color: var(--texto-ayuda); }
+.hdn-datos dd { margin: 0; }
+.hdn-dni-leido { margin: 16px 0 0; font-size: 1.1rem; }
+.hdn-aceptada { margin: 4px 0 0; font-size: 1.1rem; }
+.hdn-check::before { content: '✓'; display: inline-grid; place-items: center; width: 24px; height: 24px; margin-right: 10px; border: 2px solid var(--verde-check); border-radius: 50%; color: var(--verde-check); font-size: 0.85rem; font-weight: 700; }
+
+/* Botón flotante de ayuda */
+.alta-ayuda { position: fixed; right: 18px; bottom: 22px; width: 58px; height: 58px; display: grid; place-items: center; border-radius: 50%; background: var(--blanco); border: 1.5px solid var(--azul); color: var(--azul); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18); cursor: pointer; }
+.alta-ayuda svg { width: 30px; height: 30px; }
+
+/* Indicador visible de vibración (para la demo y el vídeo) */
+.demo-vibracion { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); background: #222; color: #fff; padding: 6px 12px; border-radius: 16px; font-size: 0.85rem; opacity: 0; transition: opacity 0.2s; pointer-events: none; }
+.demo-vibracion--activa { opacity: 0.92; }
+
+.hdn-oculto { position: absolute !important; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }

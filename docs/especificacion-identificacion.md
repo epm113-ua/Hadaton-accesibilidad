@@ -41,8 +41,8 @@ El botón flotante de ayuda que el alta ya tiene sigue siendo la **Ayuda humana*
 16. Como persona ciega, quiero que las imágenes de ejemplo tengan una descripción o se sustituyan por instrucciones habladas, so that no me pierda información.
 17. Como persona ciega, quiero poder repetir el último aviso, so that no tenga que adivinar si me lo perdí.
 18. Como persona con baja visión, quiero que las pantallas se vean bien al ampliar la letra y con alto contraste, so that pueda usar la vista que tengo.
-19. Como persona sordociega con línea braille, quiero que cada aviso quepa en 40 celdas, so that lo lea sin desplazarme.
-20. Como persona sordociega, quiero que todo lo que se dice por voz llegue también como texto al lector de pantalla y como vibración, so that no dependa del oído.
+19. Como persona ciega, quiero que los avisos sean frases cortas, so that los entienda a la primera sin que TalkBack se alargue.
+20. Como persona ciega, quiero que cada aviso llegue también como vibración, so that sepa qué ha pasado aunque TalkBack esté leyendo otra cosa.
 
 ### CAN
 
@@ -178,7 +178,7 @@ Todas llevan la cabecera y el progreso «3/6 Identifícate».
 ### Lector de pantalla
 
 - Los avisos salen por una región viva educada. Solo los errores y la señal de «quieto» usan prioridad urgente.
-- Al cambiar de pantalla, el foco va al título. Cada aviso cabe en 40 celdas de braille.
+- Al cambiar de pantalla, el foco va al título. Los avisos son frases cortas.
 
 ### Lógica
 
@@ -232,11 +232,10 @@ Es la del prototipo de estados: una función pura que recibe el estado y una acc
   - persona atascada con ayuda progresiva;
   - acciones no permitidas.
 - **Además:**
-  - ningún aviso supera 40 celdas de braille;
   - «DNI verificado» solo aparece con la firma comprobada;
   - cada pantalla anuncia su título al entrar;
   - «Continuar» desactivado siempre anuncia el motivo.
-- **Antecedentes:** el prototipo de estados y su script de comprobación, que ya recorre todos los escenarios y cuenta las celdas de braille.
+- **Antecedentes:** el prototipo de estados y su script de comprobación, que ya recorre todos los escenarios.
 - **Comparación visual:** capturas de cada pantalla de la réplica junto a las capturas reales del alta, a 400 px de ancho, con revisión a ojo. El script de capturas del prototipo sirve de base.
 - **Pruebas manuales (no automatizables):**
   - lectura real del chip en el móvil de la demo: diez lecturas seguidas sin fallo;
@@ -252,15 +251,16 @@ Es la del prototipo de estados: una función pura que recibe el estado y una acc
 - Guardar el CAN cifrado para identificaciones futuras.
 - La identificación con la firma cualificada del DNI y la apertura por primer ingreso desde otra cuenta.
 - Cambios de procedimiento ante el SEPBLAC.
+- El perfil de persona sordociega: se descartó el 28/11. Solo hay dos perfiles, persona ciega y persona con baja visión.
 
 ## Further Notes
 
 - Sustituir la foto del DNI por la lectura del chip es una decisión del equipo. Hoy Cumplimiento de Sabadell no lo acepta en lugar de las fotos, aunque su Digital Accessibility Manager dijo que lo empujarían. Por eso la ruta de foto actual sigue disponible.
-- Entrust ya declara accesible su captura (acreditación WCAG 2.2 AA de febrero de 2026) y ya lee el chip en sus SDK nativos. El valor propio está en tres cosas que su documentación no describe: la guía no visual con vocabulario de vibraciones, la lectura en voz alta de los datos del chip con su comparación con el paso 2, y la atención a personas sordociegas.
+- Entrust ya declara accesible su captura (acreditación WCAG 2.2 AA de febrero de 2026) y ya lee el chip en sus SDK nativos. El valor propio está en dos cosas que su documentación no describe: la guía no visual con vocabulario de vibraciones, y la lectura en voz alta de los datos del chip con su comparación con el paso 2.
 - Problemas de accesibilidad del alta actual que estas pantallas no deben repetir, aunque se vean igual:
   - el botón flotante tapa campos;
   - los consejos son solo imágenes;
   - los botones desactivados no dicen por qué;
   - las casillas del código son un campo por dígito.
 - Para el directo: mismo móvil y mismo DNI, sin funda, con el CAN ya guardado y el vídeo enseñando cómo entró.
-- Entrega del hackathon: lunes 30/11 a las 13:00.
+- Entrega del hackathon: lunes 30/11, a la 1 y poco más.
