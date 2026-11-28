@@ -21,12 +21,12 @@ La lógica es la del prototipo de estados, con el nuevo orden: CAN → Lectura d
 
 **Bloqueado por:** ninguno (se puede empezar ya).
 
-**Estado:** ready-for-agent
+**Estado:** hecho (código en `web/`; demo en `web/demo/`)
 
-- [ ] El módulo se arranca con una configuración y cinco puertos (lector del chip, cámara con OCR, vibrador, anunciador del lector de pantalla y vídeo-identificación) y avisa por eventos. En este ticket todos los puertos son simulados.
-- [ ] Al entrar en cada pantalla, el foco va al título y se anuncia. Con TalkBack se recorre todo sin encontrar controles sin nombre.
-- [ ] Las seis casillas del CAN son para el lector de pantalla un único campo «CAN, 6 dígitos», con teclado numérico.
-- [ ] Un «Continuar» desactivado anuncia su motivo (por ejemplo, «Faltan dígitos del CAN»).
-- [ ] Con la firma comprobada, la pantalla de datos dice «DNI verificado»; si no, «DNI leído».
-- [ ] Al terminar se entrega el resultado: ruta usada, datos del chip, si la firma se comprobó y referencia del vídeo.
-- [ ] Hay tests por la API pública con puertos simulados: camino feliz y acciones no permitidas.
+- [x] El módulo se arranca con una configuración y cinco puertos (lector del chip, cámara con OCR, vibrador, anunciador del lector de pantalla y vídeo-identificación) y avisa por eventos. En este ticket todos los puertos son simulados.
+- [x] Al entrar en cada pantalla, el foco va al título y se anuncia. Con TalkBack se recorre todo sin encontrar controles sin nombre.
+- [x] Las seis casillas del CAN son para el lector de pantalla un único campo «CAN, 6 dígitos», con teclado numérico.
+- [x] Un «Continuar» desactivado anuncia su motivo (por ejemplo, «Faltan dígitos del CAN»).
+- [x] Con la firma comprobada, la pantalla de datos dice «DNI verificado»; si no, «DNI leído».
+- [x] Al terminar se entrega el resultado: ruta usada, datos del chip, si la firma se comprobó y referencia del vídeo.
+- [x] Hay tests por la API pública con puertos simulados: camino feliz y acciones no permitidas.

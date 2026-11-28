@@ -66,19 +66,19 @@
     document.getElementById('leer').addEventListener('click', () => {
       leida = true;
       document.getElementById('biometricos').innerHTML =
-        '<p class="hdn-verificacion hdn-verificacion--ok">Leída y aceptada</p>';
+        '<p class="hdn-aceptada hdn-check">Leída y aceptada</p>';
       verificar.setAttribute('aria-disabled', 'false');
       anunciador.anunciar('Documentación leída y aceptada.', 'normal');
     });
 
     // Vibración real (Chrome para Android) y, además, visible en pantalla para la demo y el vídeo.
-    const NOMBRES = { 100: 'Atención', 80: 'Buscando', 60: 'Casi', 1200: 'Quieto', 350: 'Hecho', 120: 'Error' };
+    const NOMBRES = { atencion: 'Atención', buscando: 'Buscando', cerca: 'Cerca', quieto: 'Quieto', hecho: 'Hecho', error: 'Error' };
     const vibracionReal = vibradorWeb();
     const indicador = document.getElementById('vibracion');
     const vibrador = {
-      vibrar(patron) {
-        vibracionReal.vibrar(patron);
-        indicador.textContent = '📳 ' + (NOMBRES[patron[0]] ?? 'Vibración');
+      vibrar(patron, senal) {
+        vibracionReal.vibrar(patron, senal);
+        indicador.textContent = '📳 ' + NOMBRES[senal];
         indicador.classList.add('demo-vibracion--activa');
         clearTimeout(indicador._t);
         indicador._t = setTimeout(() => indicador.classList.remove('demo-vibracion--activa'), 1400);

@@ -1,8 +1,6 @@
 // Lógica pura de la identificación (viene del prototipo de estados): no toca la página ni el dispositivo.
 // aplicar(estado, acción) devuelve el estado siguiente, con el aviso y la señal que percibe la persona.
-import type { DatosChip } from './puertos';
-
-export type Senal = 'atencion' | 'buscando' | 'cerca' | 'quieto' | 'hecho' | 'error';
+import type { DniLeido, Prioridad, Senal } from './puertos';
 
 export const PATRONES: Record<Senal, readonly number[]> = {
   atencion: [100],
@@ -12,6 +10,19 @@ export const PATRONES: Record<Senal, readonly number[]> = {
   hecho: [350, 150, 350],
   error: [120, 100, 120, 100, 120],
 };
+
+/** Solo los errores y «quieto» interrumpen al lector de pantalla. */
+export function prioridadDe(senal: Senal): Prioridad {
+  return senal === 'error' || senal === 'quieto' ? 'urgente' : 'normal';
+}
+
+export const LONGITUD_CAN = 6;
+export const canCompleto = (can: string) => new RegExp(`^\\d{${LONGITUD_CAN}}$`).test(can);
+
+/** Sin la firma del Estado comprobada nunca se dice «verificado». */
+export const textoDniLeido = (firmaComprobada: boolean) => (firmaComprobada ? 'DNI verificado' : 'DNI leído');
+
+export type Ruta = 'chip' | 'foto';
 
 export type Paso =
   | 'inicio'
@@ -28,7 +39,7 @@ export type Accion =
   | { tipo: 'empezar' }
   | { tipo: 'escribirCan'; can: string }
   | { tipo: 'chipDetectado' }
-  | { tipo: 'lecturaCompleta'; datos: DatosChip; firmaComprobada: boolean }
+  | ({ tipo: 'lecturaCompleta' } & DniLeido)
   | { tipo: 'confirmarDatos' }
   | { tipo: 'empezarVideo' }
   | { tipo: 'videoGrabado'; referencia: string }
@@ -38,9 +49,9 @@ export type Accion =
 export interface Estado {
   paso: Paso;
   /** Cómo acredita el DNI: leyendo el chip o con la foto del proceso actual del alta. */
-  ruta: 'chip' | 'foto';
+  ruta: Ruta;
   can: string | null;
-  chip: { datos: DatosChip; firmaComprobada: boolean } | null;
+  dni: DniLeido | null;
   referenciaVideo: string | null;
   aviso: string;
   senal: Senal;
@@ -53,7 +64,7 @@ export function inicial(): Estado {
     paso: 'inicio',
     ruta: 'chip',
     can: null,
-    chip: null,
+    dni: null,
     referenciaVideo: null,
     aviso: 'Primero tu DNI, luego un vídeo.',
     senal: 'atencion',
@@ -65,7 +76,7 @@ export function inicial(): Estado {
 const PERMITIDAS: Record<Paso, Accion['tipo'][]> = {
   inicio: ['empezar', 'usarFoto'],
   escribeCan: ['escribirCan'],
-  buscaChip: ['chipDetectado', 'lecturaCompleta'],
+  buscaChip: ['chipDetectado', 'lecturaCompleta', 'usarFoto'],
   leeChip: ['lecturaCompleta'],
   confirmaDatos: ['confirmarDatos'],
   video: ['empezarVideo'],
@@ -74,46 +85,52 @@ const PERMITIDAS: Record<Paso, Accion['tipo'][]> = {
   terminada: [],
 };
 
-function motivo(e: Estado, a: Accion): string {
-  if (e.paso === 'terminada') return 'La identificación ya ha terminado.';
-  if (a.tipo === 'chipDetectado' || a.tipo === 'lecturaCompleta') return 'No hay ninguna lectura del chip en marcha.';
-  if (a.tipo === 'empezarVideo' && e.paso === 'grabando') return 'El vídeo ya se está grabando.';
-  if (a.tipo === 'videoGrabado') return 'No hay ningún vídeo grabándose.';
-  return `La acción «${a.tipo}» no encaja en el paso «${e.paso}».`;
+function motivoDelRechazo(estado: Estado, accion: Accion): string {
+  if (estado.paso === 'terminada') return 'La identificación ya ha terminado.';
+  if (accion.tipo === 'chipDetectado' || accion.tipo === 'lecturaCompleta') return 'No hay ninguna lectura del chip en marcha.';
+  if (accion.tipo === 'empezarVideo' && estado.paso === 'grabando') return 'El vídeo ya se está grabando.';
+  if (accion.tipo === 'videoGrabado') return 'No hay ningún vídeo grabándose.';
+  return `La acción «${accion.tipo}» no encaja en el paso «${estado.paso}».`;
 }
 
-export function aplicar(e0: Estado, a: Accion): Estado {
-  const e = { ...e0, rechazo: null };
-  if (!PERMITIDAS[e0.paso].includes(a.tipo)) return { ...e0, rechazo: motivo(e0, a) };
-  switch (a.tipo) {
+export function aplicar(anterior: Estado, accion: Accion): Estado {
+  if (!PERMITIDAS[anterior.paso].includes(accion.tipo)) {
+    return { ...anterior, rechazo: motivoDelRechazo(anterior, accion) };
+  }
+  const estado: Estado = { ...anterior, rechazo: null };
+  switch (accion.tipo) {
     case 'empezar':
-      return { ...e, paso: 'escribeCan', aviso: 'Escribe los 6 dígitos del CAN.', senal: 'atencion' };
+      return { ...estado, paso: 'escribeCan', aviso: 'Escribe los 6 dígitos del CAN.', senal: 'atencion' };
     case 'escribirCan':
-      if (!/^\d{6}$/.test(a.can)) return { ...e, aviso: 'Faltan dígitos: el CAN tiene 6.', senal: 'error' };
-      return { ...e, paso: 'buscaChip', can: a.can, aviso: 'Apoya el DNI detrás del móvil.', senal: 'buscando' };
+      if (!canCompleto(accion.can)) return { ...estado, aviso: 'Faltan dígitos: el CAN tiene 6.', senal: 'error' };
+      return { ...estado, paso: 'buscaChip', can: accion.can, aviso: 'Apoya el DNI detrás del móvil.', senal: 'buscando' };
     case 'chipDetectado':
-      return { ...e, paso: 'leeChip', aviso: 'Chip encontrado. No lo muevas.', senal: 'quieto' };
+      return { ...estado, paso: 'leeChip', aviso: 'Chip encontrado. No lo muevas.', senal: 'quieto' };
     case 'lecturaCompleta': {
-      const { datos, firmaComprobada } = a;
-      // Sin la firma comprobada nunca se dice «verificado».
-      const resultado = firmaComprobada ? 'DNI verificado' : 'DNI leído';
+      const { datos, firmaComprobada } = accion;
       return {
-        ...e,
+        ...estado,
         paso: 'confirmaDatos',
-        chip: { datos, firmaComprobada },
-        aviso: `${resultado}: ${datos.nombre} ${datos.primerApellido}.`,
+        dni: { datos, firmaComprobada },
+        aviso: `${textoDniLeido(firmaComprobada)}: ${datos.nombre} ${datos.primerApellido}.`,
         senal: 'hecho',
       };
     }
     case 'confirmarDatos':
-      return { ...e, paso: 'video', aviso: 'Móvil a la altura de tu cara.', senal: 'atencion' };
+      return { ...estado, paso: 'video', aviso: 'Móvil a la altura de tu cara.', senal: 'atencion' };
     case 'empezarVideo':
-      return { ...e, paso: 'grabando', aviso: 'Grabando. Mira al móvil.', senal: 'atencion' };
+      return { ...estado, paso: 'grabando', aviso: 'Grabando. Mira al móvil.', senal: 'atencion' };
     case 'videoGrabado':
-      return { ...e, paso: 'enviada', referenciaVideo: a.referencia, aviso: 'Listo. El banco revisará tu identidad.', senal: 'hecho' };
+      return {
+        ...estado,
+        paso: 'enviada',
+        referenciaVideo: accion.referencia,
+        aviso: 'Listo. El banco revisará tu identidad.',
+        senal: 'hecho',
+      };
     case 'continuar':
-      return { ...e, paso: 'terminada' };
+      return { ...estado, paso: 'terminada' };
     case 'usarFoto':
-      return { ...e, paso: 'terminada', ruta: 'foto' };
+      return { ...estado, paso: 'terminada', ruta: 'foto' };
   }
 }

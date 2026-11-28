@@ -33,6 +33,7 @@ describe('Contratación asistida: identificación', () => {
     await esperar();
 
     expect(titulo(contenedor)).toBe('Acerca tu DNI al móvil');
+    expect(document.activeElement).toBe(contenedor.querySelector('h1'));
     expect(piezas.lecturas.map((l) => l.can)).toEqual(['123456']);
     expect(piezas.ultimoAnuncio().texto).toBe('Apoya el DNI detrás del móvil.');
     expect(piezas.ultimaVibracion()).toEqual([80, 700, 80, 700, 80]);
@@ -45,6 +46,9 @@ describe('Contratación asistida: identificación', () => {
     escribir(contenedor.querySelector<HTMLInputElement>('input')!, '1234');
     const continuar = boton(contenedor, 'Continuar');
     expect(continuar.getAttribute('aria-disabled')).toBe('true');
+    // El motivo se ve bajo las casillas y TalkBack lo lee al llegar al botón, sin tener que pulsarlo.
+    const motivo = document.getElementById(continuar.getAttribute('aria-describedby') ?? '');
+    expect(motivo?.textContent).toBe('Faltan 2 dígitos.');
     continuar.click();
     await esperar();
 
@@ -65,7 +69,8 @@ describe('Contratación asistida: identificación', () => {
     lectura.avisos.chipDetectado();
     expect(piezas.ultimoAnuncio()).toEqual({ texto: 'Chip encontrado. No lo muevas.', prioridad: 'urgente' });
     expect(piezas.ultimaVibracion()).toEqual([1200]);
-    expect(contenedor.querySelector('.hdn-estado')?.textContent).toBe('Leyendo tus datos…');
+    expect(contenedor.querySelector('.hdn-estado')?.textContent).toBe('Chip encontrado. No lo muevas.');
+    expect(boton(contenedor, 'Prefiero hacer una foto del DNI').hidden).toBe(true);
 
     await lectura.responder({ ok: true, datos: LUCIA, firmaComprobada: true });
 
@@ -81,7 +86,7 @@ describe('Contratación asistida: identificación', () => {
       'Fecha de nacimiento': '14/03/1990',
       'Válido hasta': '02/07/2031',
     });
-    expect(contenedor.querySelector('.hdn-verificacion')?.textContent).toBe('DNI verificado');
+    expect(contenedor.querySelector('.hdn-dni-leido')?.textContent).toBe('DNI verificado');
   });
 
   it('si no se ha podido comprobar la firma del chip, dice «DNI leído» y nunca «verificado»', async () => {
@@ -91,7 +96,7 @@ describe('Contratación asistida: identificación', () => {
     await piezas.lecturas[0].responder({ ok: true, datos: LUCIA, firmaComprobada: false });
 
     expect(piezas.ultimoAnuncio().texto).toBe('DNI leído: Lucía Martín.');
-    expect(contenedor.querySelector('.hdn-verificacion')?.textContent).toBe('DNI leído');
+    expect(contenedor.querySelector('.hdn-dni-leido')?.textContent).toBe('DNI leído');
     expect(contenedor.textContent).not.toMatch(/verificad/i);
   });
 
@@ -113,6 +118,7 @@ describe('Contratación asistida: identificación', () => {
     await piezas.grabaciones[0].terminar('video-001');
 
     expect(titulo(contenedor)).toBe('Hemos recibido tu identificación');
+    expect(document.activeElement).toBe(contenedor.querySelector('h1'));
     expect(piezas.ultimoAnuncio().texto).toBe('Listo. El banco revisará tu identidad.');
     expect(piezas.ultimaVibracion()).toEqual([350, 150, 350]);
     expect(resultados).toEqual([]);
@@ -132,6 +138,34 @@ describe('Contratación asistida: identificación', () => {
 
     expect(resultados).toEqual([{ ruta: 'foto' }]);
     expect(piezas.lecturas).toEqual([]);
+  });
+
+  it('mientras se busca el chip también se puede elegir la foto, y se deja de leer', async () => {
+    const { contenedor, piezas, sesion } = montar();
+    const resultados: unknown[] = [];
+    sesion.escuchar('resultado', (r) => resultados.push(r));
+    await hastaAcercarElDni(contenedor);
+
+    boton(contenedor, 'Prefiero hacer una foto del DNI').click();
+
+    expect(resultados).toEqual([{ ruta: 'foto' }]);
+    expect(piezas.cancelaciones()).toBe(1);
+  });
+
+  it('al cancelar la sesión se deja de leer y nada de lo que llegue después se pinta, se dice ni vibra', async () => {
+    const { contenedor, piezas, sesion } = montar();
+    await hastaAcercarElDni(contenedor);
+    const anunciosAntes = piezas.anuncios.length;
+    const vibracionesAntes = piezas.vibraciones.length;
+
+    sesion.cancelar();
+    piezas.lecturas[0].avisos.chipDetectado();
+    await piezas.lecturas[0].responder({ ok: true, datos: LUCIA, firmaComprobada: true });
+
+    expect(piezas.cancelaciones()).toBe(1);
+    expect(contenedor.childElementCount).toBe(0);
+    expect(piezas.anuncios).toHaveLength(anunciosAntes);
+    expect(piezas.vibraciones).toHaveLength(vibracionesAntes);
   });
 
   it('un aviso del chip que llega tarde se rechaza con un motivo y la persona no percibe nada', async () => {

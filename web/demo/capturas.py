@@ -46,7 +46,7 @@ with sync_playwright() as p:
     page.click("text=Continuar")
     titulo(page, "Acerca tu DNI al móvil")
     captura("acerca-dni")
-    page.wait_for_function("document.querySelector('.hdn-estado')?.textContent === 'Leyendo tus datos…'", timeout=10000)
+    page.wait_for_function("document.querySelector('.hdn-estado')?.textContent === 'Chip encontrado. No lo muevas.'", timeout=10000)
     captura("leyendo")
     titulo(page, "¿Son correctos tus datos?")
     captura("datos")
