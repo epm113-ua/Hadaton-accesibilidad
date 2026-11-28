@@ -33,11 +33,19 @@ export interface DniLeido {
   firmaComprobada: boolean;
 }
 
-export type LecturaChip = ({ ok: true } & DniLeido) | { ok: false; motivo: 'canIncorrecto' | 'dniSeparado' | 'error' };
+/**
+ * Por qué no se leyó el chip. «dniSeparado» es el chip perdido a mitad de lectura;
+ * «cancelada», que se paró a propósito (no cuenta como fallo).
+ */
+export type MotivoFallo = 'canIncorrecto' | 'dniSeparado' | 'error' | 'cancelada';
+
+export type LecturaChip = ({ ok: true } & DniLeido) | { ok: false; motivo: MotivoFallo };
 
 export interface AvisosLectura {
   /** El chip ha respondido: empieza la lectura y el DNI no debe moverse. */
   chipDetectado(): void;
+  /** El CAN ha abierto el chip: se están leyendo los datos. */
+  leyendo?(): void;
 }
 
 /** Lectura del chip del DNI (PACE con CAN). En la app, un puente nativo. */

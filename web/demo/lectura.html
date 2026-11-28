@@ -37,7 +37,7 @@
   <div class="demo-vibracion" aria-hidden="true" id="vibracion"></div>
 
   <script type="module">
-    import { anunciadorWeb, conectarPuenteNativo, PATRONES, textoDniLeido } from '../dist/hdn-id.js';
+    import { anunciadorWeb, canCompleto, conectarPuenteNativo, PATRONES, prioridadDe, textoDniLeido } from '../dist/hdn-id.js';
 
     const $ = (id) => document.getElementById(id);
     const anunciador = anunciadorWeb(document.body);
@@ -47,8 +47,7 @@
     const NOMBRES = { atencion: 'Atención', buscando: 'Buscando', cerca: 'Cerca', quieto: 'Quieto', hecho: 'Hecho', error: 'Error' };
     function senal(nombre, aviso) {
       nativo?.vibrador.vibrar(PATRONES[nombre], nombre);
-      const urgente = nombre === 'error' || nombre === 'quieto';
-      anunciador.anunciar(aviso, urgente ? 'urgente' : 'normal');
+      anunciador.anunciar(aviso, prioridadDe(nombre));
       $('estado').textContent = aviso;
       const indicador = $('vibracion');
       indicador.textContent = '📳 ' + NOMBRES[nombre];
@@ -61,6 +60,7 @@
       canIncorrecto: 'Ese CAN no abre el chip. Revísalo.',
       dniSeparado: 'Se ha separado. Vuelve a apoyarlo.',
       error: 'No se ha podido leer. Otra vez.',
+      cancelada: 'Lectura cancelada.',
     };
     const fecha = (iso) => iso.split('-').reverse().join('/');
 
@@ -94,23 +94,30 @@
 
       $('leer').addEventListener('click', async () => {
         const can = $('can').value.trim();
-        if (!/^\d{6}$/.test(can)) return senal('error', 'Faltan dígitos: el CAN tiene 6.');
+        if (!canCompleto(can)) return senal('error', 'Faltan dígitos: el CAN tiene 6.');
         if (nativo.estadoNfc() !== 'activado') return senal('error', 'Activa el NFC en los ajustes.');
         nativo.guardarCan(can);
         $('resultado').hidden = true;
         senal('buscando', 'Apoya el DNI detrás del móvil.');
+        let inicio = 0;
         const lectura = await nativo.lectorChip.leer(can, {
-          chipDetectado: () => senal('quieto', 'Chip encontrado. No lo muevas.'),
+          chipDetectado: () => {
+            inicio = performance.now();
+            senal('quieto', 'Chip encontrado. No lo muevas.');
+          },
+          // El CAN ha abierto el chip. Solo se muestra: la voz no interrumpe el «No lo muevas».
+          leyendo: () => { $('estado').textContent = 'CAN correcto. Leyendo tus datos…'; },
         });
+        const segundos = inicio ? ((performance.now() - inicio) / 1000).toFixed(1).replace('.', ',') : null;
         if (lectura.ok) {
           racha += 1;
           mostrarDatos(lectura);
           senal('hecho', `${textoDniLeido(lectura.firmaComprobada)}: ${lectura.datos.nombre} ${lectura.datos.primerApellido}.`);
-        } else {
+        } else if (lectura.motivo !== 'cancelada') {
           racha = 0;
           senal('error', FALLOS[lectura.motivo]);
         }
-        $('racha').textContent = `Lecturas seguidas sin fallo: ${racha} de 10.`;
+        $('racha').textContent = `Lecturas seguidas sin fallo: ${racha} de 10.` + (segundos ? ` Esta tardó ${segundos} s.` : '');
       });
     }
   </script>

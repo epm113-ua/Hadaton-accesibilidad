@@ -91,8 +91,7 @@ class PuenteHdn(private val actividad: Activity, private val vista: WebView) {
     /** Llega en un hilo del sistema NFC: aquí se puede bloquear mientras se lee el chip. */
     private fun alDetectar(tag: Tag) {
         val can = canPendiente ?: return
-        val terminada = lector.leer(tag, can)
-        if (terminada) {
+        if (lector.leerSiEsDni(tag, can)) {
             canPendiente = null
             actividad.runOnUiThread { desactivarLectura() }
         }

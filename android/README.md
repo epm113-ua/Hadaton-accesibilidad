@@ -25,9 +25,7 @@ La app abre la página mínima de lectura (`web/demo/lectura.html`).
 2. Escribe el CAN del DNI del escenario y pulsa «Leer el DNI». El CAN se queda guardado en el móvil.
 3. Quita la funda y apoya el DNI en la parte de atrás del móvil, donde está la antena NFC: suele estar en el centro o cerca de la cámara.
 4. Al detectar el chip, el móvil vibra y dice «Chip encontrado. No lo muevas.». Al terminar, dice «DNI verificado: …» o «DNI leído: …».
-5. La página cuenta las lecturas seguidas sin fallo. Hacen falta **diez seguidas** para hacerla en directo.
-
-Apunta cuánto tarda cada lectura.
+5. La página cuenta las lecturas seguidas sin fallo y cuánto tarda cada una. Hacen falta **diez seguidas** para hacerla en directo.
 
 ## «DNI verificado» o «DNI leído»
 
@@ -43,12 +41,12 @@ Esos certificados hay que ponerlos en `app/src/main/assets/csca/` (ver el `LEEME
 
 | Archivo | Qué hace |
 |---|---|
-| `MainActivity.kt` | Vista web que sirve `assets/` como `https://appassets.androidplatform.net/assets/…`, sin acceso a archivos ni a Internet. |
+| `MainActivity.kt` | Vista web que sirve `assets/` como `https://appassets.androidplatform.net/assets/…`, sin acceso a archivos ni a Internet. Solo abre páginas de la propia app. |
 | `PuenteHdn.kt` | `window.HdnPuente`: estado del NFC, leer y cancelar, vibrar, guardar el CAN. El contrato con la web está en `web/src/nativo.ts`. |
-| `LectorDni.kt` | Lectura del chip: PACE con el CAN, DG1 y EF.SOD. Distingue el CAN incorrecto, el DNI separado y otros errores. |
-| `AutenticacionPasiva.kt` | Las tres comprobaciones de la firma. |
+| `LectorDni.kt` | Lectura del chip: PACE con el CAN, DG1 y EF.SOD. Avisa de «chip detectado» (solo si es un DNI) y de «leyendo» (el CAN lo ha abierto). Distingue el DNI separado, el CAN incorrecto y otros errores. |
+| `ComprobacionFirma.kt` | Las tres comprobaciones de la firma («passive authentication» de ICAO). |
 | `Criptografia.kt` | Bouncy Castle completo: el DNI usa curvas Brainpool que el de Android no trae. |
-| `Vibracion.kt` | Patrones de vibración, los mismos que en la web. |
+| `Vibracion.kt` | Reproduce el patrón que le manda la web (los patrones están en `web/src/logica.ts`). |
 
 ## Si no compila o no lee
 

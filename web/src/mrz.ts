@@ -16,7 +16,7 @@ function leerTlv(bytes: Uint8Array, posicion: number, etiqueta: number[]): { ini
   let i = posicion + etiqueta.length;
   const primero = bytes[i++];
   let largo = primero;
-  if (primero > 0x80) {
+  if (primero & 0x80) {
     largo = 0;
     for (let n = primero & 0x7f; n > 0; n--) largo = (largo << 8) | bytes[i++];
   }
@@ -54,11 +54,14 @@ export function datosDesdeDg1(dg1Base64: string, hoy: Date = new Date()): DatosC
   const [apellidos, nombre = ''] = linea3.split('<<');
   const partesApellidos = apellidos.split('<').filter(Boolean);
   const partesNombre = nombre.split('<').filter(Boolean);
+  // La MRZ no separa los dos apellidos. Las partículas iniciales van con la palabra que las sigue
+  // («DE LA FUENTE GARCIA» → «De la Fuente» y «Garcia»). Con apellidos compuestos sin partícula puede fallar.
+  const finPrimero = partesApellidos.findIndex((p) => !PARTICULAS.has(p)) + 1 || partesApellidos.length;
 
   return {
     nombre: nombrePropio(partesNombre),
-    primerApellido: nombrePropio(partesApellidos.slice(0, 1)),
-    segundoApellido: nombrePropio(partesApellidos.slice(1)),
+    primerApellido: nombrePropio(partesApellidos.slice(0, finPrimero)),
+    segundoApellido: nombrePropio(partesApellidos.slice(finPrimero)),
     numeroDni: sinRelleno(linea1.slice(15, 30)),
     fechaNacimiento: fechaMrz(linea2.slice(0, 6), 'nacimiento', hoy),
     caducidad: fechaMrz(linea2.slice(8, 14), 'caducidad', hoy),

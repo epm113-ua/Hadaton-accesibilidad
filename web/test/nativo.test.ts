@@ -25,16 +25,19 @@ describe('Puente con la app Android', () => {
     expect(conectarPuenteNativo({} as Window)).toBeNull();
   });
 
-  it('lee el chip con el CAN, avisa cuando el chip responde y entrega los datos del DNI', async () => {
+  it('lee el chip con el CAN: avisa cuando el chip responde, cuando el CAN lo abre, y entrega los datos', async () => {
     const { ventana, llamadas, desdeAndroid } = puenteSimulado();
     const nativo = conectarPuenteNativo(ventana)!;
     const detectado = vi.fn();
+    const leyendo = vi.fn();
 
-    const lectura = nativo.lectorChip.leer('123456', { chipDetectado: detectado });
+    const lectura = nativo.lectorChip.leer('123456', { chipDetectado: detectado, leyendo });
     expect(llamadas).toEqual(['leerChip:123456']);
 
     desdeAndroid({ tipo: 'chipDetectado' });
     expect(detectado).toHaveBeenCalledOnce();
+    desdeAndroid({ tipo: 'leyendo' });
+    expect(leyendo).toHaveBeenCalledOnce();
 
     desdeAndroid({ tipo: 'lectura', ok: true, dg1: dg1Base64(MRZ_LUCIA), firmaComprobada: true });
     await expect(lectura).resolves.toMatchObject({
@@ -42,6 +45,16 @@ describe('Puente con la app Android', () => {
       firmaComprobada: true,
       datos: { nombre: 'Lucia', primerApellido: 'Martin', segundoApellido: 'Perez', numeroDni: '12345678Z' },
     });
+  });
+
+  it('una lectura nueva sustituye a la anterior, que termina como cancelada', async () => {
+    const { ventana } = puenteSimulado();
+    const nativo = conectarPuenteNativo(ventana)!;
+
+    const primera = nativo.lectorChip.leer('123456', { chipDetectado: () => {} });
+    nativo.lectorChip.leer('654321', { chipDetectado: () => {} });
+
+    await expect(primera).resolves.toEqual({ ok: false, motivo: 'cancelada' });
   });
 
   it('un fallo de la lectura llega con su motivo', async () => {
@@ -64,7 +77,7 @@ describe('Puente con la app Android', () => {
     await expect(lectura).resolves.toEqual({ ok: false, motivo: 'error' });
   });
 
-  it('cancelar para la lectura en la app y termina la lectura pendiente', async () => {
+  it('cancelar para la lectura en la app y la termina como cancelada, no como fallo', async () => {
     const { ventana, llamadas } = puenteSimulado();
     const nativo = conectarPuenteNativo(ventana)!;
 
@@ -73,7 +86,7 @@ describe('Puente con la app Android', () => {
     await esperar();
 
     expect(llamadas).toContain('cancelarLectura');
-    await expect(lectura).resolves.toEqual({ ok: false, motivo: 'error' });
+    await expect(lectura).resolves.toEqual({ ok: false, motivo: 'cancelada' });
   });
 
   it('vibra con el patrón en la app, porque la vibración web no existe en todos los móviles', () => {

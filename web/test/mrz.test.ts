@@ -25,6 +25,15 @@ describe('Datos del DNI a partir del DG1 del chip (MRZ de 3 líneas)', () => {
     expect(datos.segundoApellido).toBe('Garcia');
   });
 
+  it('un primer apellido que empieza por partícula se queda con su palabra («de la Fuente»)', () => {
+    const mrz = MRZ_LUCIA.slice(0, 60) + 'DE<LA<FUENTE<GARCIA<<ANA<<<<<<';
+    const datos = datosDesdeDg1(dg1Base64(mrz), hoy);
+
+    expect(datos.primerApellido).toBe('De la Fuente');
+    expect(datos.segundoApellido).toBe('Garcia');
+    expect(datos.nombre).toBe('Ana');
+  });
+
   it('interpreta el año de nacimiento de dos cifras sin poner a nadie en el futuro', () => {
     const nacidaEn2005 = MRZ_LUCIA.slice(0, 30) + '050101' + MRZ_LUCIA.slice(36);
     const nacidaEn1930 = MRZ_LUCIA.slice(0, 30) + '300101' + MRZ_LUCIA.slice(36);
