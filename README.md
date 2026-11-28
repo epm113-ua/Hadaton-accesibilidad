@@ -1,1 +1,36 @@
-# Hadaton-accesibilidad
+# HDN ID Accesible
+
+Equipo Hadatón · I Hackathon de Tecnologías Accesibles e Inclusivas (Alicante, 2026) · Reto de Banco Sabadell.
+
+HDN ID Accesible es la **Contratación asistida**: una capa que se incluye en el alta que Sabadell ya tiene y hace accesible la identificación para personas con discapacidad visual, con voz y vibraciones. En lugar de fotografiar el DNI, la persona lo acerca al móvil y se lee su chip; el CAN se escribe o lo lee la cámara, y la vídeo-identificación se guía con voz y vibraciones.
+
+Entrega: lunes 30/11 a las 13:00.
+
+## Qué hay aquí
+
+| Ruta | Contenido |
+|---|---|
+| `CONTEXT.md` | Glosario del equipo. Usad estos términos en código, tickets y presentación. |
+| `docs/especificacion-identificacion.md` | Especificación de la identificación: historias de usuario, API, diseño idéntico al alta, pruebas y alcance. |
+| `docs/decisiones-del-diseno.md` | Registro de decisiones y hechos comprobados. |
+| `.scratch/hdn-id-accesible/issues/` | Los 13 tickets, numerados por dependencias, con responsable y criterios de aceptación. |
+| `prototipos/prototipo-estados-identificacion.html` | Prototipo de la lógica de estados (módulo puro), con recorridos, señales hápticas y braille. |
+| `scripts/` | Comprobación del prototipo (`node scripts/comprobar_prototipo.js prototipos/prototipo-estados-identificacion.html`) y capturas con Playwright. |
+
+## Reparto
+
+| Persona | Tickets, en orden |
+|---|---|
+| Informático A | 01 → 09 → 12 |
+| Informático B | 02 → 07 |
+| Informático C | 03 → 08 |
+| Financiero 1 | 04 → 06 → 11 |
+| Financiero 2 | 05 → 10 → 13 |
+
+El código se congela el domingo a las 20:00; el vídeo se graba el domingo por la noche.
+
+## Reglas para la demo
+
+- La réplica del alta funciona solo dentro de la app de la demo, nunca publicada en una web, con datos de ejemplo y la marca «Prototipo HDN». Nunca pide la clave personal real.
+- No se suben al repositorio capturas con datos personales ni los documentos del banco.
+- Sin comprobar la firma del chip, el móvil dice «DNI leído», nunca «DNI verificado».
