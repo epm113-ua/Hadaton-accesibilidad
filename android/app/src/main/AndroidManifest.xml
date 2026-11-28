@@ -4,9 +4,17 @@
     <!-- Sin permiso de Internet: los datos del DNI no pueden salir del móvil. -->
     <uses-permission android:name="android.permission.NFC" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Cámara frontal para la vídeo-identificación guiada (ticket 03). El vídeo se queda en el móvil. -->
+    <uses-permission android:name="android.permission.CAMERA" />
 
     <uses-feature
         android:name="android.hardware.nfc"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.camera.front"
         android:required="false" />
 
     <application

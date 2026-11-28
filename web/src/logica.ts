@@ -2,6 +2,9 @@
 // aplicar(estado, acción) devuelve el estado siguiente, con el aviso y la señal que percibe la persona.
 import type { DniLeido, Prioridad, Senal } from './puertos';
 
+/** Duración del vídeo de la prueba de vida. */
+export const DURACION_VIDEO_MS = 5000;
+
 export const PATRONES: Record<Senal, readonly number[]> = {
   atencion: [100],
   buscando: [80, 700, 80, 700, 80],

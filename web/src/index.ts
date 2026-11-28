@@ -1,5 +1,5 @@
 // HDN ID Accesible: API pública de la Contratación asistida.
-import { aplicar, inicial, PATRONES, prioridadDe, type Accion, type Estado } from './logica';
+import { aplicar, DURACION_VIDEO_MS, inicial, PATRONES, prioridadDe, type Accion, type Estado } from './logica';
 import { pantallaDe, pintar, refrescar } from './pantallas';
 import type { DniLeido, Puertos } from './puertos';
 
@@ -7,6 +7,8 @@ export type * from './puertos';
 export { anunciadorWeb, vibradorWeb } from './web';
 export { conectarPuenteNativo, type EstadoNfc, type EventoNativo, type Nativo, type PuenteNativo } from './nativo';
 export { canCompleto, PATRONES, prioridadDe, textoDniLeido } from './logica';
+export { guiarCara, type EventosGuiado, type Guiado, type OpcionesGuiado } from './guiadoCara';
+export { abrirCamaraFrontal, type CamaraFrontalWeb, type OpcionesCamaraWeb } from './camaraFrontal';
 
 export interface Configuracion {
   puertos: Puertos;
@@ -87,7 +89,7 @@ export function arrancar(contenedor: HTMLElement, config: Configuracion): Sesion
   }
 
   function grabarVideo() {
-    puertos.videoIdentificacion.grabar().then(({ referencia }) => despachar({ tipo: 'videoGrabado', referencia }));
+    puertos.videoIdentificacion.grabar(DURACION_VIDEO_MS).then(({ referencia }) => despachar({ tipo: 'videoGrabado', referencia }));
   }
 
   presentar(true);

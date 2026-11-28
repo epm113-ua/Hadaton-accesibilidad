@@ -37,9 +37,14 @@ export function camaraCanSimulada(): CamaraCan {
   return { leerCan: async () => null };
 }
 
-export function videoSimulado(duracionMs = 5000): VideoIdentificacion {
+/** Vídeo simulado: «ve» una cara bien colocada ocho veces por segundo y tarda en grabar lo que se le pide. */
+export function videoSimulado(): VideoIdentificacion {
   return {
-    async grabar() {
+    seguirCara(alPosicion) {
+      const intervalo = setInterval(() => alPosicion({ x: 0.5, y: 0.5, ancho: 0.42 }), 125);
+      return () => clearInterval(intervalo);
+    },
+    async grabar(duracionMs) {
       await pausa(duracionMs);
       return { referencia: `video-simulado-${Date.now()}` };
     },

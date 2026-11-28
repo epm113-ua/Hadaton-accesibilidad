@@ -37,6 +37,7 @@ export function piezasSimuladas() {
     },
     camaraCan: { leerCan: async () => null },
     videoIdentificacion: {
+      seguirCara: () => () => {},
       grabar: () =>
         new Promise((resolve) => {
           grabaciones.push({ terminar: async (referencia) => { resolve({ referencia }); await esperar(); } });

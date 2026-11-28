@@ -1,7 +1,11 @@
 package es.hadaton.hdnid
 
+import android.Manifest
 import android.app.Activity
+import android.content.pm.PackageManager
 import android.os.Bundle
+import android.webkit.PermissionRequest
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
@@ -11,11 +15,15 @@ import androidx.webkit.WebViewAssetLoader
 /**
  * App de la demo: una vista web con las páginas de HDN ID Accesible y un puente nativo
  * (window.HdnPuente) para lo que la web no puede hacer: leer el chip del DNI y vibrar en cualquier móvil.
+ * La cámara frontal (vídeo-identificación guiada) la usa la propia web; la app solo le da el permiso.
  */
 class MainActivity : Activity() {
 
     private lateinit var vista: WebView
     private lateinit var puente: PuenteHdn
+
+    /** Petición de cámara de la web que espera a que la persona conteste el permiso de Android. */
+    private var camaraPendiente: PermissionRequest? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -31,6 +39,8 @@ class MainActivity : Activity() {
         vista.settings.domStorageEnabled = true
         vista.settings.allowFileAccess = false
         vista.settings.allowContentAccess = false
+        // La vista previa de la cámara empieza tras pulsar «Empezar el vídeo», pero ya fuera del gesto.
+        vista.settings.mediaPlaybackRequiresUserGesture = false
         vista.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
                 cargador.shouldInterceptRequest(request.url)
@@ -40,12 +50,47 @@ class MainActivity : Activity() {
                 request.url.host != HOST
         }
 
+        vista.webChromeClient = object : WebChromeClient() {
+            override fun onPermissionRequest(request: PermissionRequest) = pedirCamara(request)
+
+            override fun onPermissionRequestCanceled(request: PermissionRequest) {
+                if (camaraPendiente == request) camaraPendiente = null
+            }
+        }
+
         puente = PuenteHdn(this, vista)
         vista.addJavascriptInterface(puente, "HdnPuente")
         setContentView(vista)
         // Solo se abren páginas de la propia app: el puente da acceso al chip y al CAN guardado.
         val pedida = intent.getStringExtra(EXTRA_PAGINA)
         vista.loadUrl(if (pedida != null && pedida.startsWith("https://$HOST/assets/")) pedida else PAGINA_INICIAL)
+    }
+
+    /** Solo las páginas de la propia app pueden usar la cámara, y solo la imagen (sin micrófono). */
+    private fun pedirCamara(request: PermissionRequest) {
+        val propia = request.origin.scheme == "https" && request.origin.host == HOST
+        val soloImagen = request.resources.isNotEmpty() && request.resources.all { it == PermissionRequest.RESOURCE_VIDEO_CAPTURE }
+        when {
+            !propia || !soloImagen -> request.deny()
+            checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED ->
+                request.grant(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE))
+            else -> {
+                camaraPendiente?.deny()
+                camaraPendiente = request
+                requestPermissions(arrayOf(Manifest.permission.CAMERA), PEDIR_CAMARA)
+            }
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        if (requestCode != PEDIR_CAMARA) return super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        val pendiente = camaraPendiente ?: return
+        camaraPendiente = null
+        if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+            pendiente.grant(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE))
+        } else {
+            pendiente.deny()
+        }
     }
 
     override fun onResume() {
@@ -66,6 +111,7 @@ class MainActivity : Activity() {
     companion object {
         const val HOST = "appassets.androidplatform.net"
         const val EXTRA_PAGINA = "pagina"
+        private const val PEDIR_CAMARA = 1
 
         /** Página mínima del ticket 02. La demo completa está en .../web/demo/index.html */
         const val PAGINA_INICIAL = "https://$HOST/assets/web/demo/lectura.html"

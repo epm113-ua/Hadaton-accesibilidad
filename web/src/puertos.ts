@@ -59,9 +59,25 @@ export interface CamaraCan {
   leerCan(): Promise<string | null>;
 }
 
-/** Vídeo-identificación del proveedor (prueba de vida). */
+/**
+ * Posición de la cara en la imagen de la cámara frontal tal como la capta el sensor, sin espejo:
+ * centro (x, y) y ancho de la cara, de 0 a 1. Con la cámara mirando a la persona, su derecha sale a la izquierda (x < 0,5).
+ */
+export interface PosicionCara {
+  x: number;
+  y: number;
+  ancho: number;
+}
+
+/**
+ * Vídeo-identificación del proveedor (prueba de vida), con el contrato de la especificación: abrir, informar de la
+ * posición de la cara y grabar. Se abre al crearla (en la demo, abrirCamaraFrontal; en producción, el proveedor).
+ * Las imágenes no salen del móvil hasta que el alta entrega la referencia al proveedor.
+ */
 export interface VideoIdentificacion {
-  grabar(): Promise<{ referencia: string }>;
+  /** Llama a alPosicion con cada fotograma analizado (null si no hay cara). Devuelve cómo dejar de seguirla. */
+  seguirCara(alPosicion: (cara: PosicionCara | null) => void): () => void;
+  grabar(duracionMs: number): Promise<{ referencia: string }>;
 }
 
 export interface Puertos {
