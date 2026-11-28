@@ -5,6 +5,8 @@ import type { DniLeido, Puertos } from './puertos';
 
 export type * from './puertos';
 export { anunciadorWeb, vibradorWeb } from './web';
+export { conectarPuenteNativo, type EstadoNfc, type EventoNativo, type Nativo, type PuenteNativo } from './nativo';
+export { PATRONES, textoDniLeido } from './logica';
 
 export interface Configuracion {
   puertos: Puertos;
