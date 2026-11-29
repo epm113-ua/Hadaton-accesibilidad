@@ -7,7 +7,7 @@ Glosario del equipo Hadatón para el reto de Banco Sabadell: hacer accesible el 
 ### Recorrido
 
 **Contratación asistida**:
-Proceso que se incluye en el alta que Sabadell ya tiene, sin crear otro, y la hace accesible con voz y vibraciones; empieza por la identificación. Su producto se llama HDN ID Accesible.
+Proceso que se incluye en el alta que Sabadell ya tiene, sin crear otro, y la hace accesible con voz y vibraciones; empieza por la identificación. Su producto se llama Sabadell te guía.
 _Evitar_: contratación guiada, canal accesible, versión accesible, pasarela
 
 **Momento**:

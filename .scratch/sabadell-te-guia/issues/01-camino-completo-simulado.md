@@ -2,7 +2,7 @@
 
 **Responsable:** Informático A · **Tiempo orientativo:** 6 h (sábado noche y domingo por la mañana)
 
-**Qué construir:** en el navegador del móvil, desde la réplica de la pantalla «Queremos asegurarnos que eres tú» (paso 3/6), al pulsar «Verificar identidad» arranca HDN ID Accesible y la persona recorre, con TalkBack activo:
+**Qué construir:** en el navegador del móvil, desde la réplica de la pantalla «Queremos asegurarnos que eres tú» (paso 3/6), al pulsar «Verificar identidad» arranca Sabadell te guía y la persona recorre, con TalkBack activo:
 
 1. «Vamos a leer el chip de tu DNI»;
 2. «Escribe el CAN de tu DNI», con seis casillas que son un solo campo;

@@ -1,4 +1,4 @@
-package es.hadaton.hdnid
+package es.hadaton.sabadelltegua
 
 import android.content.res.AssetManager
 import android.util.Log

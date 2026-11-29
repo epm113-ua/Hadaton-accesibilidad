@@ -11,7 +11,7 @@
   <!-- Página mínima del ticket 02: lectura real del chip dentro de la app Android. Los datos no salen del móvil. -->
   <header class="alta-cabecera">
     <div class="alta-cabecera__textos">
-      <p class="alta-cabecera__producto">HDN ID Accesible</p>
+      <p class="alta-cabecera__producto">Sabadell te guía</p>
       <p class="alta-cabecera__titulo">Lectura del chip del DNI</p>
       <span class="alta-prototipo">Prototipo HDN</span>
     </div>
@@ -39,7 +39,7 @@
   <div class="demo-vibracion" aria-hidden="true" id="vibracion"></div>
 
   <script type="module">
-    import { anunciadorWeb, canCompleto, conectarPuenteNativo, PATRONES, prioridadDe, textoDniLeido } from '../dist/hdn-id.js';
+    import { anunciadorWeb, canCompleto, conectarPuenteNativo, PATRONES, prioridadDe, textoDniLeido } from '../dist/sabadell-te-guia.js';
     import { vibracionVisible } from '../dist/demo.js';
 
     const $ = (id) => document.getElementById(id);
@@ -88,7 +88,7 @@
 
     if (!nativo) {
       $('leer').setAttribute('aria-disabled', 'true');
-      $('estado').textContent = 'Abre esta página dentro de la app HDN ID Accesible: el navegador no puede leer el chip.';
+      $('estado').textContent = 'Abre esta página dentro de la app Sabadell te guía: el navegador no puede leer el chip.';
     } else {
       $('can').value = nativo.canGuardado() ?? '';
       const nfc = nativo.lectorChip.estadoNfc();

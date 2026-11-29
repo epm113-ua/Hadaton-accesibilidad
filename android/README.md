@@ -1,6 +1,6 @@
 # App Android de la demo (tickets 02, 03, 07, 08 y 12)
 
-Una vista web con las páginas de HDN ID Accesible y un puente nativo (`window.HdnPuente`) para lo que la web no puede hacer:
+Una vista web con las páginas de Sabadell te guía y un puente nativo (`window.HdnPuente`) para lo que la web no puede hacer:
 
 - leer el chip del DNI (PACE con CAN, jMRTD);
 - comprobar la firma del Estado sobre los datos;
@@ -23,11 +23,11 @@ La app abre el recorrido completo (`web/demo/index.html`) con la Lectura del chi
 
 ```bash
 # Página mínima de lectura (ticket 02)
-adb shell am start -n es.hadaton.hdnid/.MainActivity --es pagina https://appassets.androidplatform.net/assets/web/demo/lectura.html
+adb shell am start -n es.hadaton.sabadelltegua/.MainActivity --es pagina https://appassets.androidplatform.net/assets/web/demo/lectura.html
 # Vídeo-identificación guiada (ticket 03)
-adb shell am start -n es.hadaton.hdnid/.MainActivity --es pagina https://appassets.androidplatform.net/assets/web/demo/cara.html
+adb shell am start -n es.hadaton.sabadelltegua/.MainActivity --es pagina https://appassets.androidplatform.net/assets/web/demo/cara.html
 # Recorrido del directo, con el CAN guardado y los datos tapados (ticket 12)
-adb shell am start -n es.hadaton.hdnid/.MainActivity --es pagina "https://appassets.androidplatform.net/assets/web/demo/index.html?directo"
+adb shell am start -n es.hadaton.sabadelltegua/.MainActivity --es pagina "https://appassets.androidplatform.net/assets/web/demo/index.html?directo"
 ```
 
 ## Probar la lectura (criterio del ticket 02)
@@ -45,7 +45,7 @@ Por defecto, al detectar el chip el móvil solo da **un toque corto** (y dos vib
 1. En `lectura.html`, haz diez lecturas seguidas tal cual (toques).
 2. Abre `lectura.html?vibracion=completa` y haz otras diez:
    ```bash
-   adb shell am start -n es.hadaton.hdnid/.MainActivity --es pagina "https://appassets.androidplatform.net/assets/web/demo/lectura.html?vibracion=completa"
+   adb shell am start -n es.hadaton.sabadelltegua/.MainActivity --es pagina "https://appassets.androidplatform.net/assets/web/demo/lectura.html?vibracion=completa"
    ```
 3. Si con la vibración completa hay fallos («Se ha separado») que con toques no hay, se queda con toques. Si no hay diferencia, se puede usar la completa en el recorrido abriendo `index.html?vibracion=completa`.
 
