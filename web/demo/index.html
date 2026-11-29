@@ -148,7 +148,8 @@
       sesion = arrancar(paso, {
         puertos: {
           lectorChip,
-          camaraCan: camaraCanSimulada(),
+          // En la app, la cámara de atrás con ML Kit (ticket 08); en el navegador, una simulada que acaba leyendo 123456.
+          camaraCan: nativo?.camaraCan ?? camaraCanSimulada(),
           videoIdentificacion: videoSimulado(),
           anunciador,
           vibrador,

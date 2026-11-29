@@ -14,6 +14,8 @@ function puenteSimulado(estado = 'activado') {
     canGuardado: () => can,
     guardarCan: (c) => void (can = c),
     abrirAjustesNfc: () => void llamadas.push('abrirAjustesNfc'),
+    abrirCamaraCan: () => void llamadas.push('abrirCamaraCan'),
+    cerrarCamaraCan: () => void llamadas.push('cerrarCamaraCan'),
   };
   const ventana = { HdnPuente: puente } as unknown as Window;
   /** Lo que hace la app: window.hdnNativo.recibir('<json>') */
@@ -133,5 +135,25 @@ describe('Puente con la app Android', () => {
     expect(nativo.canGuardado()).toBeNull();
     nativo.guardarCan('123456');
     expect(nativo.canGuardado()).toBe('123456');
+  });
+
+  it('la cámara del CAN: abre la de la app, pasa las líneas de texto que reconoce y la cierra', () => {
+    const { ventana, llamadas, desdeAndroid } = puenteSimulado();
+    const nativo = conectarPuenteNativo(ventana)!;
+    const vistas: unknown[] = [];
+    const fallos: unknown[] = [];
+
+    const cerrar = nativo.camaraCan.abrir((l) => vistas.push(l), (m) => fallos.push(m));
+    expect(llamadas).toEqual(['abrirCamaraCan']);
+    const lineas = [{ texto: '123456', x: 0.6, y: 0.6, ancho: 0.1, alto: 0.02 }];
+    desdeAndroid({ tipo: 'textoCamara', lineas });
+    desdeAndroid({ tipo: 'camaraFallida', motivo: 'sinPermiso' });
+    expect(vistas).toEqual([lineas]);
+    expect(fallos).toEqual(['sinPermiso']);
+
+    cerrar();
+    desdeAndroid({ tipo: 'textoCamara', lineas });
+    expect(llamadas).toEqual(['abrirCamaraCan', 'cerrarCamaraCan']);
+    expect(vistas).toHaveLength(1);
   });
 });

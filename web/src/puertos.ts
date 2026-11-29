@@ -64,9 +64,24 @@ export interface LectorChip {
   abrirAjustesNfc(): void;
 }
 
-/** Cámara con reconocimiento de texto para leer el CAN del anverso. */
+/**
+ * Una línea de texto que reconoce la cámara en una imagen, con su caja en fracciones de la imagen ya derecha
+ * (0 a 1; x, y es la esquina de arriba a la izquierda).
+ */
+export interface LineaTexto {
+  texto: string;
+  x: number;
+  y: number;
+  ancho: number;
+  alto: number;
+}
+
+export type FalloCamara = 'sinPermiso' | 'error';
+
+/** Cámara de atrás con reconocimiento de texto en el propio móvil. Las imágenes ni se guardan ni se envían. */
 export interface CamaraCan {
-  leerCan(): Promise<string | null>;
+  /** Abre la cámara y llama a alVer con las líneas de texto de cada imagen analizada. Devuelve cómo cerrarla. */
+  abrir(alVer: (lineas: LineaTexto[]) => void, alFallar: (motivo: FalloCamara) => void): () => void;
 }
 
 /**

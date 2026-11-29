@@ -16,7 +16,8 @@ import {
   type DatosPaso2,
   type Estado,
 } from './logica';
-import { borradorCan, pantallaDe, pintar, refrescar, type Pantalla } from './pantallas';
+import { capturarCan } from './guiaCan';
+import { borradorCan, mostrarEnLinea, pantallaDe, pintar, refrescar, type Pantalla } from './pantallas';
 import type { DniLeido, Puertos } from './puertos';
 
 export type * from './puertos';
@@ -116,6 +117,9 @@ export function arrancar(contenedor: HTMLElement, config: Configuracion): Sesion
       return;
     }
     presentar(pantallaDe(estado.paso) !== pantallaDe(antes.paso));
+    // La cámara del CAN se abre al pulsar «Abrir la cámara» y se cierra al salir de ese paso, sea como sea.
+    if (estado.paso === 'leeCan' && antes.paso !== 'leeCan') abrirCamaraCan();
+    else if (antes.paso === 'leeCan' && estado.paso !== 'leeCan') cerrarLaCamaraCan();
     if (estado.paso === 'ayudaHumana' && antes.paso !== 'ayudaHumana') emitir('ayudaHumana', { desde: pantallaDe(estado.vuelta!) });
     if (quedaAyuda(estado)) ayudarSiNoAvanza();
     // Los ajustes se abren después de decir qué hacer en ellos.
@@ -142,6 +146,28 @@ export function arrancar(contenedor: HTMLElement, config: Configuracion): Sesion
     setTimeout(() => {
       if (!cancelada && estado === tras) leerChip(estado.can!);
     }, duracionError);
+  }
+
+  let cerrarCamaraCan: (() => void) | null = null;
+
+  function abrirCamaraCan() {
+    const cerrar = capturarCan({
+      camara: puertos.camaraCan,
+      anunciador: puertos.anunciador,
+      vibrador: puertos.vibrador,
+      alIndicar: (texto) => mostrarEnLinea(contenedor, texto),
+      alTerminar: (fin) => {
+        cerrarCamaraCan = null;
+        despachar(fin.ok ? { tipo: 'canLeido', can: fin.can } : { tipo: 'camaraCanFallida', motivo: fin.motivo });
+      },
+    });
+    // Si la cámara falló nada más abrirse, ya se ha salido de «leeCan» y no queda nada que cerrar.
+    cerrarCamaraCan = estado.paso === 'leeCan' ? cerrar : null;
+  }
+
+  function cerrarLaCamaraCan() {
+    cerrarCamaraCan?.();
+    cerrarCamaraCan = null;
   }
 
   /** Número de la lectura del chip en curso: lo que llegue de una lectura parada o sustituida no cuenta. */
@@ -190,6 +216,7 @@ export function arrancar(contenedor: HTMLElement, config: Configuracion): Sesion
       if (cancelada) return;
       cancelada = true;
       if (leyendoChip(estado.paso)) pararLectura();
+      cerrarLaCamaraCan();
       contenedor.replaceChildren();
     },
   };

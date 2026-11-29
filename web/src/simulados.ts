@@ -57,8 +57,28 @@ export function lectorChipSimulado(opciones: OpcionesLectorSimulado = {}): Lecto
   };
 }
 
+/**
+ * Cámara del CAN simulada: primero no ve nada, luego el reverso y después el anverso de un DNI de ejemplo (CAN 123456),
+ * una imagen cada medio segundo.
+ */
 export function camaraCanSimulada(): CamaraCan {
-  return { leerCan: async () => null };
+  const linea = (texto: string, x: number, y: number, ancho: number) => ({ texto, x, y, ancho, alto: 0.025 });
+  const REVERSO = [linea('IDESPBAA000589512345678Z<<<<<<', 0.2, 0.55, 0.6), linea('MARTIN<PEREZ<<LUCIA<<<<<<<<<<<', 0.2, 0.6, 0.6)];
+  const ANVERSO = [
+    linea('DOCUMENTO NACIONAL DE IDENTIDAD', 0.4, 0.32, 0.38),
+    linea('MARTIN PEREZ', 0.45, 0.41, 0.2),
+    linea('LUCIA', 0.45, 0.49, 0.1),
+    linea('DNI 12345678Z', 0.22, 0.6, 0.2),
+    linea('123456', 0.66, 0.64, 0.12),
+  ];
+  const IMAGENES = [[], [], [], [], REVERSO, REVERSO, REVERSO, REVERSO, REVERSO, ANVERSO, ANVERSO, ANVERSO, ANVERSO, ANVERSO];
+  return {
+    abrir(alVer) {
+      let n = 0;
+      const intervalo = setInterval(() => alVer(IMAGENES[Math.min(n++, IMAGENES.length - 1)]), 500);
+      return () => clearInterval(intervalo);
+    },
+  };
 }
 
 /** Vídeo simulado: «ve» una cara bien colocada ocho veces por segundo y tarda en grabar lo que se le pide. */

@@ -1,7 +1,7 @@
 // Piezas simuladas para los tests: registran lo que la persona percibe (avisos y vibraciones)
 // y dejan que el test decida cuándo responde el chip o termina el vídeo.
 import { arrancar, type Configuracion } from '../src/index';
-import type { AvisosLectura, DatosChip, EstadoNfc, LecturaChip, Prioridad, Puertos } from '../src/puertos';
+import type { AvisosLectura, DatosChip, EstadoNfc, FalloCamara, LecturaChip, LineaTexto, Prioridad, Puertos } from '../src/puertos';
 
 export const LUCIA: DatosChip = {
   nombre: 'Lucía',
@@ -26,6 +26,19 @@ export function piezasSimuladas() {
   const grabaciones: { terminar(referencia: string): Promise<void> }[] = [];
   let cancelaciones = 0;
   let ajustesAbiertos = 0;
+  /** La cámara del CAN: qué «ve» la decide el test. */
+  const camara = {
+    abierta: false,
+    aperturas: 0,
+    alVer: (_: LineaTexto[]) => {},
+    alFallar: (_: FalloCamara) => {},
+    ver(lineas: LineaTexto[]) {
+      if (camara.abierta) camara.alVer(lineas);
+    },
+    fallar(motivo: FalloCamara) {
+      if (camara.abierta) camara.alFallar(motivo);
+    },
+  };
   let nfc: EstadoNfc = 'activado';
 
   const puertos: Puertos = {
@@ -40,7 +53,13 @@ export function piezasSimuladas() {
       estadoNfc: () => nfc,
       abrirAjustesNfc: () => void ajustesAbiertos++,
     },
-    camaraCan: { leerCan: async () => null },
+    camaraCan: {
+      abrir(alVer, alFallar) {
+        Object.assign(camara, { abierta: true, alVer, alFallar });
+        camara.aperturas++;
+        return () => void (camara.abierta = false);
+      },
+    },
     videoIdentificacion: {
       seguirCara: () => () => {},
       grabar: () =>
@@ -58,6 +77,7 @@ export function piezasSimuladas() {
     grabaciones,
     cancelaciones: () => cancelaciones,
     ajustesAbiertos: () => ajustesAbiertos,
+    camara,
     ponerNfc: (estado: EstadoNfc) => void (nfc = estado),
     ultimoAnuncio: () => anuncios[anuncios.length - 1],
     ultimaVibracion: () => vibraciones[vibraciones.length - 1],
