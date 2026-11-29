@@ -1,6 +1,18 @@
 // Pantallas de la identificación, con los componentes y textos del alta (en tú).
 // Solo construyen el DOM y traducen lo que hace la persona en acciones; la lógica decide qué pasa.
-import { canCompleto, LONGITUD_CAN, leyendoChip, MOVIL_SIN_NFC, textoDniLeido, type Accion, type Estado, type Paso } from './logica';
+import {
+  ayudaDada,
+  canCompleto,
+  LONGITUD_CAN,
+  leyendoChip,
+  LO_HECHO_SE_GUARDA,
+  MOVIL_SIN_NFC,
+  textoDniLeido,
+  textoNoCoincide,
+  type Accion,
+  type Estado,
+  type Paso,
+} from './logica';
 
 type Despachar = (accion: Accion) => void;
 
@@ -30,6 +42,7 @@ function boton(clase: string, texto: string, alPulsar: () => void) {
 
 const botonPrincipal = (texto: string, alPulsar: () => void) => boton('hdn-boton', texto, alPulsar);
 const botonSecundario = (texto: string, alPulsar: () => void) => boton('hdn-boton hdn-boton--secundario', texto, alPulsar);
+const enlaceDeAccion = (texto: string, alPulsar: () => void) => boton('hdn-enlace', texto, alPulsar);
 const botonFoto = (despachar: Despachar) =>
   botonSecundario('Prefiero hacer una foto del DNI', () => despachar({ tipo: 'usarFoto' }));
 
@@ -43,6 +56,8 @@ export type Pantalla =
   | 'confirmaDatos'
   | 'video'
   | 'enviada'
+  | 'ayudaHumana'
+  | 'pausa'
   | 'terminada';
 
 /**
@@ -64,9 +79,12 @@ const LINEA_ESTADO: Partial<Record<Paso, string>> = {
   grabando: 'Grabando…',
 };
 
-/** La línea de estado: si la lectura acaba de fallar, el error (que así también se ve); si no, lo que está pasando. */
+/**
+ * La línea de estado: si la lectura acaba de fallar, el error; si se ha dado ayuda, la ayuda (así también se ven);
+ * si no, lo que está pasando.
+ */
 function pintarLinea(linea: Element, estado: Estado) {
-  const texto = estado.error ?? LINEA_ESTADO[estado.paso];
+  const texto = estado.error ?? ayudaDada(estado) ?? LINEA_ESTADO[estado.paso];
   if (texto === undefined) return;
   linea.textContent = texto;
   linea.classList.toggle('hdn-estado--error', estado.error !== null);
@@ -120,7 +138,7 @@ export function pintar(contenedor: HTMLElement, estado: Estado, despachar: Despa
 
     case 'escribeCan': {
       h1.textContent = 'Escribe el CAN de tu DNI';
-      const campo = campoCan();
+      const campo = campoCan(estado.borradorCan ?? '');
       const continuar = botonPrincipal('Continuar', () => despachar({ tipo: 'escribirCan', can: campo.input.value }));
       // aria-disabled en vez de disabled: el botón sigue siendo alcanzable, y el motivo se ve y se lee con él.
       const actualizar = () => {
@@ -196,10 +214,13 @@ export function pintar(contenedor: HTMLElement, estado: Estado, despachar: Despa
       ];
       const lista = elemento('dl', 'hdn-datos', ...filas.flatMap(([k, v]) => [elemento('dt', '', k), elemento('dd', '', v)]));
       const dniLeido = elemento('p', firmaComprobada ? 'hdn-dni-leido hdn-check' : 'hdn-dni-leido', textoDniLeido(firmaComprobada));
+      cuerpo.push(elemento('p', 'hdn-texto', 'Los hemos leído del chip de tu DNI.'), elemento('div', 'hdn-tarjeta', lista, dniLeido));
+      // Lo que no coincide con el paso 2 se ve con el estilo de error del alta, además de anunciarse.
+      const nota = estado.coincidencias && textoNoCoincide(estado.coincidencias);
+      if (nota) cuerpo.push(elemento('p', 'hdn-nota-error', nota));
       cuerpo.push(
-        elemento('p', 'hdn-texto', 'Los hemos leído del chip de tu DNI.'),
-        elemento('div', 'hdn-tarjeta', lista, dniLeido),
         botonPrincipal('Sí, son mis datos', () => despachar({ tipo: 'confirmarDatos' })),
+        enlaceDeAccion('No son mis datos', () => despachar({ tipo: 'noSonMisDatos' })),
       );
       break;
     }
@@ -226,6 +247,22 @@ export function pintar(contenedor: HTMLElement, estado: Estado, despachar: Despa
       );
       break;
 
+    case 'ayudaHumana':
+      h1.textContent = 'Te pasamos con una persona';
+      cuerpo.push(
+        elemento('p', 'hdn-texto', 'Alguien del banco te va a atender. ', negrita(LO_HECHO_SE_GUARDA)),
+        botonPrincipal('Volver a donde estaba', () => despachar({ tipo: 'volverDeAyudaHumana' })),
+      );
+      break;
+
+    case 'pausa':
+      h1.textContent = 'Lo dejamos aquí';
+      cuerpo.push(
+        elemento('p', 'hdn-texto', `${LO_HECHO_SE_GUARDA} `, negrita('Cuando quieras, sigue donde lo dejaste.')),
+        botonPrincipal('Seguir', () => despachar({ tipo: 'retomar' })),
+      );
+      break;
+
     case 'terminada':
       break;
   }
@@ -241,7 +278,7 @@ function lineaDeEstado(estado: Estado) {
 }
 
 /** Seis casillas a la vista; para el lector de pantalla, un único campo «CAN, 6 dígitos» con su ayuda. */
-function campoCan() {
+function campoCan(inicial: string) {
   const label = elemento('label', 'hdn-oculto', 'CAN, 6 dígitos');
   label.htmlFor = 'hdn-can';
   const input = elemento('input', 'hdn-codigo__campo');
@@ -249,6 +286,7 @@ function campoCan() {
   input.inputMode = 'numeric';
   input.autocomplete = 'off';
   input.maxLength = LONGITUD_CAN;
+  input.value = inicial;
   const casillas = elemento('div', 'hdn-codigo__casillas');
   casillas.setAttribute('aria-hidden', 'true');
   const ayuda = elemento('p', 'hdn-ayuda-campo');
@@ -265,4 +303,9 @@ function campoCan() {
   input.addEventListener('input', repintar);
   repintar();
   return { nodo: elemento('div', 'hdn-codigo', label, input, casillas, ayuda), input, ayuda };
+}
+
+/** Lo que hay escrito en el campo del CAN de la pantalla actual (undefined si no está esa pantalla). */
+export function borradorCan(contenedor: HTMLElement): string | undefined {
+  return contenedor.querySelector<HTMLInputElement>('#hdn-can')?.value;
 }

@@ -7,18 +7,23 @@ import {
   necesitaNfc,
   PATRONES,
   prioridadDe,
+  quedaAyuda,
   segunNfc,
   senalVibrada,
+  SIN_AVANCE_MS,
   type Accion,
+  type Coincidencias,
+  type DatosPaso2,
   type Estado,
 } from './logica';
-import { pantallaDe, pintar, refrescar } from './pantallas';
+import { borradorCan, pantallaDe, pintar, refrescar, type Pantalla } from './pantallas';
 import type { DniLeido, Puertos } from './puertos';
 
 export type * from './puertos';
 export { anunciadorWeb, vibradorWeb } from './web';
 export { conectarPuenteNativo, type EventoNativo, type Nativo, type PuenteNativo } from './nativo';
-export { canCompleto, PATRONES, prioridadDe, textoDniLeido } from './logica';
+export { canCompleto, PATRONES, prioridadDe, textoDniLeido, type CampoPaso2, type Coincidencias, type DatosPaso2 } from './logica';
+export type { Pantalla } from './pantallas';
 export { guiarCara, type EventosGuiado, type Guiado, type OpcionesGuiado } from './guiadoCara';
 export { abrirCamaraFrontal, type CamaraFrontalWeb, type OpcionesCamaraWeb } from './camaraFrontal';
 
@@ -30,16 +35,23 @@ export interface Configuracion {
    * «quieto» de 1,2 s al detectar el chip.
    */
   vibracionDuranteLectura?: 'toques' | 'completa';
+  /** Lo que la persona escribió en el paso 2 del alta, para compararlo con el chip. Sin él, no se compara. */
+  datosPaso2?: DatosPaso2;
 }
 
 /**
  * Lo que recibe el alta al terminar. Con la ruta «foto», el alta sigue con su proceso actual
- * («Consejos para que tu foto salga perfecta»).
+ * («Consejos para que tu foto salga perfecta»). «coincidencias» dice qué campos del chip coincidían con el paso 2
+ * (null si el alta no pasó esos datos).
  */
-export type Resultado = ({ ruta: 'chip'; referenciaVideo: string } & DniLeido) | { ruta: 'foto' };
+export type Resultado =
+  | ({ ruta: 'chip'; referenciaVideo: string; coincidencias: Coincidencias | null } & DniLeido)
+  | { ruta: 'foto' };
 
 export interface Eventos {
   resultado: Resultado;
+  /** La persona ha pedido Ayuda humana: el alta conecta con una persona del banco. «desde» es la pantalla en la que estaba. */
+  ayudaHumana: { desde: Pantalla };
   /** Una acción que no tocaba (por ejemplo, un aviso tardío del chip). No cambia nada; sirve para depurar. */
   rechazo: { motivo: string };
 }
@@ -48,22 +60,32 @@ export interface Sesion {
   escuchar<T extends keyof Eventos>(tipo: T, fn: (evento: Eventos[T]) => void): () => void;
   /** Deja de leer el chip, vacía el contenedor e ignora todo lo que llegue después. */
   cancelar(): void;
+  /** Ayuda humana (el botón flotante del alta): guarda la pantalla y avisa con el evento «ayudaHumana». */
+  pedirAyudaHumana(): void;
+  /** El alta se queda a medias (una llamada, los ajustes del móvil…): guarda la pantalla. */
+  pausar(): void;
+  /** Vuelve a la pantalla de antes de la pausa, con un recordatorio de dónde estaba la persona. */
+  retomar(): void;
 }
 
 function resultadoDe(estado: Estado): Resultado {
   if (estado.ruta === 'foto') return { ruta: 'foto' };
   const { datos, firmaComprobada } = estado.dni!;
-  return { ruta: 'chip', datos, firmaComprobada, referenciaVideo: estado.referenciaVideo! };
+  return { ruta: 'chip', datos, firmaComprobada, referenciaVideo: estado.referenciaVideo!, coincidencias: estado.coincidencias };
 }
+
+/** Acciones que terminan una lectura del chip por sí mismas; con cualquier otra que la deje, hay que pararla. */
+const TERMINAN_LECTURA: ReadonlySet<Accion['tipo']> = new Set(['lecturaCompleta', 'lecturaFallida']);
 
 export function arrancar(contenedor: HTMLElement, config: Configuracion): Sesion {
   const { puertos } = config;
   const vibracionDuranteLectura = config.vibracionDuranteLectura ?? 'toques';
   const oyentes: { [T in keyof Eventos]: Set<(e: Eventos[T]) => void> } = {
     resultado: new Set(),
+    ayudaHumana: new Set(),
     rechazo: new Set(),
   };
-  let estado: Estado = inicial();
+  let estado: Estado = inicial(config.datosPaso2 ?? null);
   let cancelada = false;
 
   function emitir<T extends keyof Eventos>(tipo: T, evento: Eventos[T]) {
@@ -87,12 +109,15 @@ export function arrancar(contenedor: HTMLElement, config: Configuracion): Sesion
       return;
     }
     estado = necesitaNfc(antes, siguiente) ? segunNfc(siguiente, puertos.lectorChip.estadoNfc()) : siguiente;
-    if (leyendoChip(antes.paso) && !leyendoChip(estado.paso) && estado.ruta === 'foto') puertos.lectorChip.cancelar();
+    // La foto, la Ayuda humana o la pausa paran la lectura en marcha (al volver, se vuelve a buscar el chip).
+    if (leyendoChip(antes.paso) && !leyendoChip(estado.paso) && !TERMINAN_LECTURA.has(accion.tipo)) pararLectura();
     if (estado.paso === 'terminada') {
       emitir('resultado', resultadoDe(estado));
       return;
     }
     presentar(pantallaDe(estado.paso) !== pantallaDe(antes.paso));
+    if (estado.paso === 'ayudaHumana' && antes.paso !== 'ayudaHumana') emitir('ayudaHumana', { desde: pantallaDe(estado.vuelta!) });
+    if (quedaAyuda(estado)) ayudarSiNoAvanza();
     // Los ajustes se abren después de decir qué hacer en ellos.
     if (accion.tipo === 'abrirAjustesNfc') puertos.lectorChip.abrirAjustesNfc();
     // Se busca el chip al llegar a «Acerca tu DNI al móvil». Tras una lectura fallida se vuelve a buscar
@@ -100,6 +125,14 @@ export function arrancar(contenedor: HTMLElement, config: Configuracion): Sesion
     if (estado.paso === 'buscaChip' && accion.tipo === 'lecturaFallida') buscarOtraVez();
     else if (estado.paso === 'buscaChip' && antes.paso !== 'buscaChip') leerChip(estado.can!);
     if (estado.paso === 'grabando' && antes.paso !== 'grabando') grabarVideo();
+  }
+
+  /** Si en un rato no pasa nada (el estado sigue igual), se da el siguiente nivel de ayuda. */
+  function ayudarSiNoAvanza() {
+    const sinAvance = estado;
+    setTimeout(() => {
+      if (!cancelada && estado === sinAvance) despachar({ tipo: 'ayudaEspera' });
+    }, SIN_AVANCE_MS);
   }
 
   function buscarOtraVez() {
@@ -111,21 +144,37 @@ export function arrancar(contenedor: HTMLElement, config: Configuracion): Sesion
     }, duracionError);
   }
 
+  /** Número de la lectura del chip en curso: lo que llegue de una lectura parada o sustituida no cuenta. */
+  let lecturaEnCurso = 0;
+
   function leerChip(can: string) {
+    const esta = ++lecturaEnCurso;
+    const deEsta = (accion: Accion) => () => {
+      if (esta === lecturaEnCurso) despachar(accion);
+    };
     puertos.lectorChip
-      .leer(can, {
-        chipDetectado: () => despachar({ tipo: 'chipDetectado' }),
-        leyendo: () => despachar({ tipo: 'leyendoDatos' }),
-      })
+      .leer(can, { chipDetectado: deEsta({ tipo: 'chipDetectado' }), leyendo: deEsta({ tipo: 'leyendoDatos' }) })
       .then((r) => {
-        if (r.ok) despachar({ tipo: 'lecturaCompleta', datos: r.datos, firmaComprobada: r.firmaComprobada });
-        else if (r.motivo !== 'cancelada') despachar({ tipo: 'lecturaFallida', motivo: r.motivo });
+        if (r.ok) deEsta({ tipo: 'lecturaCompleta', datos: r.datos, firmaComprobada: r.firmaComprobada })();
+        else if (r.motivo !== 'cancelada') deEsta({ tipo: 'lecturaFallida', motivo: r.motivo })();
       });
   }
 
-  function grabarVideo() {
-    puertos.videoIdentificacion.grabar(DURACION_VIDEO_MS).then(({ referencia }) => despachar({ tipo: 'videoGrabado', referencia }));
+  function pararLectura() {
+    lecturaEnCurso++;
+    puertos.lectorChip.cancelar();
   }
+
+  function grabarVideo() {
+    // El vídeo no se puede parar: si se interrumpe (Ayuda humana, pausa) y luego se graba otro, el primero no cuenta.
+    const grabacion = estado;
+    puertos.videoIdentificacion.grabar(DURACION_VIDEO_MS).then(({ referencia }) => {
+      if (estado === grabacion) despachar({ tipo: 'videoGrabado', referencia });
+    });
+  }
+
+  /** Al irse, el CAN a medio escribir se guarda para encontrarlo igual al volver. */
+  const borrador = () => (estado.paso === 'escribeCan' ? borradorCan(contenedor) : undefined);
 
   presentar(true);
 
@@ -134,10 +183,13 @@ export function arrancar(contenedor: HTMLElement, config: Configuracion): Sesion
       oyentes[tipo].add(fn);
       return () => oyentes[tipo].delete(fn);
     },
+    pedirAyudaHumana: () => despachar({ tipo: 'pedirAyudaHumana', borradorCan: borrador() }),
+    pausar: () => despachar({ tipo: 'pausar', borradorCan: borrador() }),
+    retomar: () => despachar({ tipo: 'retomar' }),
     cancelar() {
       if (cancelada) return;
       cancelada = true;
-      if (leyendoChip(estado.paso)) puertos.lectorChip.cancelar();
+      if (leyendoChip(estado.paso)) pararLectura();
       contenedor.replaceChildren();
     },
   };
