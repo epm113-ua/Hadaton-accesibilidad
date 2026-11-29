@@ -1,0 +1,59 @@
+# Proyecto de Xcode de la app de iPhone, generado con XcodeGen: `cd ios && xcodegen generate`.
+# Antes hay que compilar la web y copiarla en SabadellTeGuia/web (ver ios/README.md).
+name: SabadellTeGuia
+options:
+  bundleIdPrefix: es.hadaton
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+
+packages:
+  # Lectura del chip (PACE con CAN, DG1, SOD y su firma). Fijado a un commit concreto.
+  NFCPassportReader:
+    url: https://github.com/AndyQ/NFCPassportReader
+    revision: e52a401e3651c2e898adcc31e3e059e224813bcc
+
+targets:
+  SabadellTeGuia:
+    type: application
+    platform: iOS
+    sources:
+      - path: SabadellTeGuia
+        excludes:
+          - "web/**"
+          - "csca/**"
+          - "Info.plist"
+          - "SabadellTeGuia.entitlements"
+      # Las páginas de la app: la misma web que en Android (web/dist y web/demo), servida como app://local/web/…
+      - path: SabadellTeGuia/web
+        type: folder
+        buildPhase: resources
+      # Certificados CSCA de España para decir «DNI verificado» (ver csca/LEEME.md).
+      - path: SabadellTeGuia/csca
+        type: folder
+        buildPhase: resources
+    dependencies:
+      - package: NFCPassportReader
+    settings:
+      base:
+        PRODUCT_NAME: SabadellTeGuia
+        PRODUCT_BUNDLE_IDENTIFIER: es.hadaton.sabadelltegua
+        INFOPLIST_FILE: SabadellTeGuia/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_ENTITLEMENTS: SabadellTeGuia/SabadellTeGuia.entitlements
+        CODE_SIGN_STYLE: Automatic
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+
+schemes:
+  SabadellTeGuia:
+    build:
+      targets:
+        SabadellTeGuia: all
+    run:
+      config: Debug
+    archive:
+      config: Release

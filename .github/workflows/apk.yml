@@ -1,8 +1,8 @@
-# Compila Sabadell te guía y publica el APK para instalarlo sin Android Studio.
-# - En main: una versión publicada («Releases») con SabadellTeGuia.apk, lista para compartir.
+# Compila Sabadell te guía para Android (APK) y para iPhone (IPA sin firmar) y lo publica en Releases.
+# - En main: una versión publicada con SabadellTeGuia.apk (y SabadellTeGuia-iPhone.ipa), lista para compartir.
 # - En otras ramas: una versión de prueba (pre-release), para probar antes de fusionar.
-# Si falla, abre una incidencia con el final del registro.
-name: APK de Sabadell te guía
+# Si falla, abre una incidencia con los errores.
+name: App de Sabadell te guía (Android y iPhone)
 
 on:
   push:
@@ -107,3 +107,88 @@ jobs:
             echo '```'
           } > fallo.md
           gh issue create --title "Fallo al compilar el APK (#${{ github.run_number }})" --body-file fallo.md
+
+  # La app de iPhone: la misma web dentro de una app nativa (ios/). Se compila sin firmar: para instalarla, se firma
+  # con una cuenta de Apple (ver ios/README.md).
+  ios:
+    needs: apk
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Web
+        working-directory: web
+        run: |
+          npm ci 2>&1 | tee -a ../registro-ios.log
+          npm run build 2>&1 | tee -a ../registro-ios.log
+
+      - name: Proyecto de Xcode
+        working-directory: ios
+        run: |
+          sh preparar-web.sh 2>&1 | tee -a ../registro-ios.log
+          brew install xcodegen 2>&1 | tail -n 3 | tee -a ../registro-ios.log
+          xcodegen generate 2>&1 | tee -a ../registro-ios.log
+          xcodebuild -version | tee -a ../registro-ios.log
+
+      - name: Compilar la app de iPhone
+        working-directory: ios
+        run: |
+          xcodebuild -project SabadellTeGuia.xcodeproj -scheme SabadellTeGuia -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            -skipPackagePluginValidation -skipMacroValidation \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build > ../xcodebuild.log 2>&1 && RESULTADO=0 || RESULTADO=$?
+          { grep -E "error:|\*\* BUILD" ../xcodebuild.log || true; } | head -n 100 | tee -a ../registro-ios.log || true
+          tail -n 40 ../xcodebuild.log >> ../registro-ios.log
+          exit $RESULTADO
+
+      - name: IPA sin firmar
+        working-directory: ios
+        run: |
+          APP=build/Build/Products/Release-iphoneos/SabadellTeGuia.app
+          # Firma «ad hoc» con el permiso de NFC: quien la instale la vuelve a firmar con su cuenta de Apple.
+          if [ -d "$APP/Frameworks" ]; then
+            find "$APP/Frameworks" -maxdepth 1 -name "*.framework" -exec codesign --force --sign - {} \;
+          fi
+          codesign --force --sign - --entitlements SabadellTeGuia/SabadellTeGuia.entitlements "$APP"
+          rm -rf Payload && mkdir Payload && cp -R "$APP" Payload/
+          zip -qry ../SabadellTeGuia-iPhone.ipa Payload
+          ls -la ../SabadellTeGuia-iPhone.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SabadellTeGuia-iPhone
+          path: SabadellTeGuia-iPhone.ipa
+
+      - name: Publicar el IPA
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${{ github.ref_name }}" = "main" ]; then TAG="app-${{ github.run_number }}"; else TAG="prueba-${{ github.run_number }}"; fi
+          gh release upload "$TAG" SabadellTeGuia-iPhone.ipa --clobber
+
+      - name: Avisar del fallo
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "La compilación de la app de iPhone ha fallado en la rama \`${{ github.ref_name }}\` (commit ${{ github.sha }})."
+            echo
+            echo "Errores:"
+            echo '```'
+            grep -E "error:" xcodebuild.log 2>/dev/null | sort -u | head -n 60 || true
+            echo '```'
+            echo "Final del registro:"
+            echo '```'
+            tail -n 60 registro-ios.log 2>/dev/null || echo "Sin registro."
+            echo '```'
+          } > fallo.md
+          gh issue create --title "Fallo al compilar la app de iPhone (#${{ github.run_number }})" --body-file fallo.md

@@ -144,9 +144,11 @@ export function montarRecorrido(ventana: Window = window) {
 
   // La cámara frontal con detección de caras, con su vista previa para quien mira la demo (la persona ciega no la
   // necesita). Con ?video=simulado, una cara simulada.
-  const videoIdentificacion =
-    opciones.videoSimulado
-      ? videoSimulado()
+  // En iPhone, la app hace la vídeo-identificación con su cámara nativa (y pinta la imagen en el hueco de la página).
+  const videoIdentificacion = opciones.videoSimulado
+    ? videoSimulado()
+    : nativo?.videoIdentificacion
+      ? conVistaPreviaNativa(paso, nativo.videoIdentificacion, nativo.colocarVistaCamara)
       : conVistaPrevia($<HTMLVideoElement>('vista'), paso, videoIdentificacionWeb({ video: $<HTMLVideoElement>('vista'), rutaMediapipe: '../dist/mediapipe' }));
 
   // La cámara del CAN también se ve: en la app, la vista previa nativa encima del hueco que deja la página; en el
@@ -283,57 +285,91 @@ function conVistaPrevia(vista: HTMLVideoElement, pantalla: HTMLElement, base: Vi
 type ColocarVista = (hueco: HuecoCamara | null, anchoVentana: number) => void;
 
 /**
- * La cámara del CAN con su vista previa: la página deja un hueco centrado y ajustado al móvil, y la app pinta la imagen
- * encima (colocar); cada vez que el hueco cambia de tamaño o de sitio se le vuelve a decir dónde está. Sin «colocar»
- * (en el navegador), se ve el hueco de la cámara simulada.
+ * El hueco de una cámara nativa: la página lo deja centrado y ajustado al móvil, y la app pinta la imagen encima
+ * (colocar); cada vez que el hueco cambia de tamaño o de sitio se le vuelve a decir dónde está. Sin «colocar» (en el
+ * navegador), se ve el hueco de una cámara simulada. Devuelve cómo quitarlo.
  */
+function abrirHueco(pantalla: HTMLElement, colocar: ColocarVista | null, clase: string): () => void {
+  const documento = pantalla.ownerDocument;
+  const ventana = documento.defaultView!;
+  const hueco = documento.createElement('div');
+  hueco.className = `demo-camara demo-camara--nativa ${clase}${colocar ? '' : ' demo-camara--simulada'}`;
+  hueco.setAttribute('aria-hidden', 'true');
+  ponerEnPantalla(pantalla, hueco);
+  modoCamara(pantalla, true);
+
+  let quitado = false;
+  let cuadro = 0;
+  const informar = () => {
+    cuadro = 0;
+    if (quitado || !colocar) return;
+    const r = hueco.getBoundingClientRect();
+    colocar({ x: r.left, y: r.top, ancho: r.width, alto: r.height }, ventana.innerWidth);
+  };
+  // Como mucho una vez por fotograma de la pantalla.
+  const pedir = () => {
+    if (!cuadro) cuadro = ventana.requestAnimationFrame?.(informar) ?? ventana.setTimeout(informar, 16);
+  };
+  const observador = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(pedir);
+  observador?.observe(hueco);
+  ventana.addEventListener('resize', pedir);
+  ventana.addEventListener('scroll', pedir, true);
+  pedir();
+
+  return () => {
+    if (quitado) return;
+    quitado = true;
+    observador?.disconnect();
+    ventana.removeEventListener('resize', pedir);
+    ventana.removeEventListener('scroll', pedir, true);
+    if (cuadro) (ventana.cancelAnimationFrame ?? ventana.clearTimeout).call(ventana, cuadro);
+    hueco.remove();
+    colocar?.(null, ventana.innerWidth);
+    modoCamara(pantalla, false);
+  };
+}
+
+/** La cámara del CAN con su vista previa nativa (en el navegador, el hueco de la cámara simulada). */
 function conVistaPreviaCan(pantalla: HTMLElement, base: CamaraCan, colocar: ColocarVista | null): CamaraCan {
   return {
     abrir(alVer, alFallar) {
-      const documento = pantalla.ownerDocument;
-      const ventana = documento.defaultView!;
-      const hueco = documento.createElement('div');
-      hueco.className = colocar ? 'demo-camara demo-camara--can' : 'demo-camara demo-camara--can demo-camara--simulada';
-      hueco.setAttribute('aria-hidden', 'true');
-      ponerEnPantalla(pantalla, hueco);
-      modoCamara(pantalla, true);
-
-      let cerrada = false;
-      let cuadro = 0;
-      const informar = () => {
-        cuadro = 0;
-        if (cerrada || !colocar) return;
-        const r = hueco.getBoundingClientRect();
-        colocar({ x: r.left, y: r.top, ancho: r.width, alto: r.height }, ventana.innerWidth);
-      };
-      // Como mucho una vez por fotograma de la pantalla.
-      const pedir = () => {
-        if (!cuadro) cuadro = ventana.requestAnimationFrame?.(informar) ?? ventana.setTimeout(informar, 16);
-      };
-      const observador = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(pedir);
-      observador?.observe(hueco);
-      ventana.addEventListener('resize', pedir);
-      ventana.addEventListener('scroll', pedir, true);
-
-      const quitar = () => {
-        if (cerrada) return;
-        cerrada = true;
-        observador?.disconnect();
-        ventana.removeEventListener('resize', pedir);
-        ventana.removeEventListener('scroll', pedir, true);
-        if (cuadro) (ventana.cancelAnimationFrame ?? ventana.clearTimeout).call(ventana, cuadro);
-        hueco.remove();
-        colocar?.(null, ventana.innerWidth);
-        modoCamara(pantalla, false);
-      };
+      const quitar = abrirHueco(pantalla, colocar, 'demo-camara--can');
       const cerrar = base.abrir(alVer, (motivo) => {
         quitar();
         alFallar(motivo);
       });
-      pedir();
       return () => {
         quitar();
         cerrar();
+      };
+    },
+  };
+}
+
+/** La vídeo-identificación nativa (en iPhone), con su vista previa en el hueco que deja la página. */
+function conVistaPreviaNativa(pantalla: HTMLElement, base: VideoIdentificacion, colocar: ColocarVista): VideoIdentificacion {
+  return {
+    async abrir() {
+      const quitar = abrirHueco(pantalla, colocar, 'demo-camara--frontal');
+      const apertura = await base.abrir().catch((error: unknown) => {
+        quitar();
+        throw error;
+      });
+      if (!apertura.ok) {
+        quitar();
+        return apertura;
+      }
+      const { video } = apertura;
+      return {
+        ok: true,
+        video: {
+          seguirCara: (fn) => video.seguirCara(fn),
+          grabar: (ms) => video.grabar(ms),
+          cerrar() {
+            quitar();
+            video.cerrar();
+          },
+        },
       };
     },
   };

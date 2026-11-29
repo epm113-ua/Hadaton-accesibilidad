@@ -1,0 +1,6 @@
+# La web se copia aquí al compilar (ver README.md); el proyecto de Xcode lo genera XcodeGen.
+SabadellTeGuia/web/
+SabadellTeGuia.xcodeproj/
+build/
+*.ipa
+Payload/
