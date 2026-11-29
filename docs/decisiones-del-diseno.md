@@ -1,6 +1,6 @@
 # Decisiones del diseño (registro)
 
-Última actualización: 29/11/2026, 13:30. El glosario está en «CONTEXT.md».
+Última actualización: 29/11/2026, 18:00. El glosario está en «CONTEXT.md».
 
 **Perfiles (28/11, 20:30):** solo persona ciega y persona con baja visión. Se descarta el perfil de persona sordociega en todo el proyecto.
 
@@ -63,6 +63,16 @@
 - **Vídeo del recorrido:** la cámara frontal de verdad, con la detección de caras en el móvil (ticket 03). El puerto de vídeo-identificación se abre al pulsar «Empezar el vídeo» y el módulo lo cierra al salir del vídeo (terminado, Ayuda humana, pausa o cancelación). Si no hay permiso de cámara, se dice como un error del alta y se puede volver a intentar.
 - **Vibraciones en la proyección:** el indicador de la demo enseña el nombre de cada señal y su ritmo (se resalta en cada vibración y se apaga en cada pausa).
 - Guía del ensayo: `docs/ensayo-del-directo.md`.
+
+## Nombre, voz propia y APK (29/11, tarde)
+
+- **Nombre definitivo: «Sabadell te guía»** (firma: «Sabadell te guía by HDN»). Cambia en la app (paquete `es.hadaton.sabadelltegua`), la web, los tickets y la documentación. La marca «Prototipo HDN» se mantiene en la réplica.
+- **Voz propia de la app en vez de depender de TalkBack**, que a veces llegaba tarde o leía otro elemento. La app dice cada pantalla, cada aviso y cada indicación al momento (cada aviso nuevo corta el anterior).
+  - Sin TalkBack: tocar para oír y tocar otra vez para pulsar (o dos toques rápidos en cualquier sitio); deslizar a los lados recorre la pantalla. El CAN se escribe con un teclado de números grande que dice cada número.
+  - Con TalkBack: TalkBack navega y la voz de la app dice los avisos y la guía; se calla en cuanto se toca la pantalla. El foco ya no salta al título.
+- **Sonidos como en un videojuego:** uno por señal háptica y un pitido de guía más rápido cuanto más cerca de la posición buena. Con el DNI apoyado no se vibra (podría moverlo), pero suena un tic por segundo.
+- **Vista previa de la cámara del CAN** (antes no había), y las dos cámaras se ajustan y se centran en la pantalla: sin cabecera ni desplazamiento, entre la indicación y los botones.
+- **APK para compartir sin Android Studio:** GitHub compila la app en cada cambio, comprueba que no pide permiso de Internet y publica `SabadellTeGuia.apk` en Releases. Se firma con una clave de prueba del prototipo (sin valor fuera de la demo).
 
 ## Prototipo de estados de la identificación (27/11)
 

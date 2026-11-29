@@ -70,10 +70,22 @@ _Evitar_: asistente, plugin
 Obtención de una imagen válida (una cara del DNI o el selfie) con ayuda de la capa de guiado y disparo automático.
 _Evitar_: escaneo, foto
 
+**Voz de la app**:
+Voz propia de Sabadell te guía que dice cada pantalla, aviso e indicación al momento, sin esperar al lector de pantalla.
+_Evitar_: TTS, locución
+
+**Tocar para oír**:
+Forma de manejar la app sin lector de pantalla: un toque dice lo que hay bajo el dedo y otro toque lo pulsa.
+_Evitar_: modo accesible, exploración táctil (es el nombre de la función de TalkBack)
+
+**Pitido de guía**:
+Sonido que se repite más rápido cuanto más cerca está la posición buena del móvil, del DNI o de la cara.
+_Evitar_: sonar, beep
+
 ### Personas
 
 **Persona ciega**:
-Persona que completa el recorrido sin información visual, con lector de pantalla.
+Persona que completa el recorrido sin información visual, con la voz de la app o con lector de pantalla.
 _Evitar_: invidente
 
 **Persona con baja visión**:
