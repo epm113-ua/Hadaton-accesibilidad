@@ -1,7 +1,6 @@
 package es.hadaton.hdnid
 
 import android.Manifest
-import android.app.Activity
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.webkit.PermissionRequest
@@ -10,6 +9,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.activity.ComponentActivity
 import androidx.webkit.WebViewAssetLoader
 
 /**
@@ -17,7 +17,8 @@ import androidx.webkit.WebViewAssetLoader
  * (window.HdnPuente) para lo que la web no puede hacer: leer el chip del DNI y vibrar en cualquier móvil.
  * La cámara frontal (vídeo-identificación guiada) la usa la propia web; la app solo le da el permiso.
  */
-class MainActivity : Activity() {
+// ComponentActivity (y no Activity) porque la cámara del CAN (CameraX) se ata a su ciclo de vida.
+class MainActivity : ComponentActivity() {
 
     private lateinit var vista: WebView
     private lateinit var puente: PuenteHdn
@@ -82,20 +83,28 @@ class MainActivity : Activity() {
         }
     }
 
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
-        if (requestCode != PEDIR_CAMARA) return super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        val pendiente = camaraPendiente ?: return
-        camaraPendiente = null
-        if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
-            pendiente.grant(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE))
-        } else {
-            pendiente.deny()
+    @Deprecated("Se mantiene: la vista web pide la cámara sin pasar por las API de resultados de ComponentActivity.")
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        val concedido = grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED
+        when (requestCode) {
+            PEDIR_CAMARA_CAN -> puente.alPermisoCamaraCan(concedido)
+            PEDIR_CAMARA -> {
+                val pendiente = camaraPendiente ?: return
+                camaraPendiente = null
+                if (concedido) pendiente.grant(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE)) else pendiente.deny()
+            }
         }
     }
 
     override fun onResume() {
         super.onResume()
         puente.alReanudar()
+    }
+
+    override fun onDestroy() {
+        puente.alDestruir()
+        super.onDestroy()
     }
 
     override fun onPause() {
@@ -112,6 +121,7 @@ class MainActivity : Activity() {
         const val HOST = "appassets.androidplatform.net"
         const val EXTRA_PAGINA = "pagina"
         private const val PEDIR_CAMARA = 1
+        const val PEDIR_CAMARA_CAN = 2
 
         /** El recorrido completo (ticket 07). La página mínima de lectura del ticket 02 es .../web/demo/lectura.html */
         const val PAGINA_INICIAL = "https://$HOST/assets/web/demo/index.html"

@@ -1,4 +1,4 @@
-# App Android de la demo (tickets 02, 03 y 07)
+# App Android de la demo (tickets 02, 03, 07 y 08)
 
 Una vista web con las páginas de HDN ID Accesible y un puente nativo (`window.HdnPuente`) para lo que la web no puede hacer:
 
@@ -8,7 +8,7 @@ Una vista web con las páginas de HDN ID Accesible y un puente nativo (`window.H
 
 La cámara frontal de la vídeo-identificación guiada la usa la propia web; la app solo le da el permiso, y únicamente a sus páginas.
 
-La app no pide permiso de Internet: ni los datos del DNI ni el vídeo salen del móvil.
+La app no pide permiso de Internet: ni los datos del DNI ni el vídeo salen del móvil. ML Kit trae una biblioteca de estadísticas que añade ese permiso; el manifiesto lo quita (compruébalo en el manifiesto final: *Build → Analyze APK*).
 
 ## Compilar y abrir
 
@@ -58,6 +58,17 @@ Apunta el resultado en `docs/decisiones-del-diseno.md` (la propuesta pendiente d
 5. Un CAN equivocado vuelve a «Escribe el CAN de tu DNI» con el aviso y no cuenta como fallo de lectura.
 6. Apaga el NFC antes de «Continuar»: sale «Activa el NFC de tu móvil». «Abrir ajustes» abre los ajustes del NFC; actívalo, vuelve y pulsa «Ya lo he activado».
 
+## Probar el CAN con la cámara (criterio del ticket 08)
+
+La cámara de atrás se abre sin vista previa y ML Kit reconoce el texto en el propio móvil (el modelo va dentro de la app: no necesita Internet). A la web solo llegan las líneas de texto con su posición; la imagen ni se guarda ni se envía.
+
+1. En «Escribe el CAN de tu DNI», pulsa «No sé mi CAN» y luego «Abrir la cámara» (la primera vez pide el permiso).
+2. Pon el DNI en la mesa, con la foto hacia arriba, y el móvil encima, en vertical. La voz guía: «No veo el DNI…», «Esa es la parte de atrás…», «Sube un poco el móvil…», «Baja un poco el móvil», «Así está bien. No muevas el móvil.».
+3. Cuando dos imágenes seguidas dan el mismo número de 6 cifras de abajo a la derecha, vuelve a «Escribe el CAN de tu DNI» con las casillas rellenas y dice «Tu código CAN es el siguiente: 1, 2, 3, 4, 5, 6.».
+4. Hazlo con **tres DNI distintos del equipo** y apunta cuánto tarda y si se equivoca en algún dígito.
+
+Si se queda en «Así está bien» sin leer el CAN, prueba con más luz o acercando un poco el móvil: los números del CAN son pequeños. Los umbrales de la guía están en `web/src/guiaCan.ts`.
+
 ## Probar la vídeo-identificación guiada (criterio del ticket 03)
 
 1. Abre `cara.html` como arriba (o en el Chrome del móvil, ver el README principal) y activa TalkBack.
@@ -82,7 +93,8 @@ Esos certificados hay que ponerlos en `app/src/main/assets/csca/` (ver el `LEEME
 | Archivo | Qué hace |
 |---|---|
 | `MainActivity.kt` | Vista web que sirve `assets/` como `https://appassets.androidplatform.net/assets/…`, sin acceso a archivos ni a Internet. Solo abre páginas de la propia app y solo a ellas les da la cámara (imagen, sin micrófono). |
-| `PuenteHdn.kt` | `window.HdnPuente`: estado del NFC, abrir sus ajustes, leer y cancelar, vibrar, guardar el CAN. El contrato con la web está en `web/src/nativo.ts`. |
+| `PuenteHdn.kt` | `window.HdnPuente`: estado del NFC, abrir sus ajustes, leer y cancelar, vibrar, guardar el CAN, abrir y cerrar la cámara del CAN. El contrato con la web está en `web/src/nativo.ts`. |
+| `CamaraCanNativa.kt` | Cámara de atrás sin vista previa (CameraX) y reconocimiento de texto con ML Kit en el propio móvil. Envía a la web las líneas de texto con su posición; la guía y la elección del CAN están en `web/src/guiaCan.ts`. |
 | `LectorDni.kt` | Lectura del chip: PACE con el CAN, DG1 y EF.SOD. Avisa de «chip detectado» (solo si es un DNI) y de «leyendo» (el CAN lo ha abierto). Distingue el DNI separado, el CAN incorrecto y otros errores. |
 | `ComprobacionFirma.kt` | Las tres comprobaciones de la firma («passive authentication» de ICAO). |
 | `Criptografia.kt` | Bouncy Castle completo: el DNI usa curvas Brainpool que el de Android no trae. |

@@ -2,7 +2,7 @@
 // La app expone window.HdnPuente (solo admite texto) y responde llamando a window.hdnNativo.recibir('<json>').
 import { datosDesdeDg1 } from './mrz';
 import { motivoPorNfc } from './logica';
-import type { AvisosLectura, EstadoNfc, LecturaChip, LectorChip, MotivoSinLectura, Vibrador } from './puertos';
+import type { AvisosLectura, CamaraCan, EstadoNfc, FalloCamara, LecturaChip, LectorChip, LineaTexto, MotivoSinLectura, Vibrador } from './puertos';
 
 /** Lo que la app Android expone a la página como window.HdnPuente. */
 export interface PuenteNativo {
@@ -16,6 +16,9 @@ export interface PuenteNativo {
   guardarCan(can: string): void;
   /** Abre los ajustes del móvil donde se activa el NFC. */
   abrirAjustesNfc(): void;
+  /** Abre la cámara de atrás con el reconocimiento de texto (ML Kit), sin vista previa. */
+  abrirCamaraCan(): void;
+  cerrarCamaraCan(): void;
 }
 
 /**
@@ -27,10 +30,13 @@ export type EventoNativo =
   | { tipo: 'chipDetectado' }
   | { tipo: 'leyendo' }
   | { tipo: 'lectura'; ok: true; dg1: string; firmaComprobada: boolean }
-  | { tipo: 'lectura'; ok: false; motivo: MotivoSinLectura; detalle?: string };
+  | { tipo: 'lectura'; ok: false; motivo: MotivoSinLectura; detalle?: string }
+  | { tipo: 'textoCamara'; lineas: LineaTexto[] }
+  | { tipo: 'camaraFallida'; motivo: FalloCamara };
 
 export interface Nativo {
   lectorChip: LectorChip;
+  camaraCan: CamaraCan;
   vibrador: Vibrador;
   canGuardado(): string | null;
   guardarCan(can: string): void;
@@ -53,8 +59,12 @@ export function conectarPuenteNativo(ventana: Window = window): Nativo | null {
     p?.terminar(resultado);
   };
 
+  let camara: { alVer(lineas: LineaTexto[]): void; alFallar(motivo: FalloCamara): void } | null = null;
+
   function recibir(json: string) {
     const evento = JSON.parse(json) as EventoNativo;
+    if (evento.tipo === 'textoCamara') return camara?.alVer(evento.lineas);
+    if (evento.tipo === 'camaraFallida') return camara?.alFallar(evento.motivo);
     if (!pendiente) return;
     if (evento.tipo === 'chipDetectado') {
       pendiente.avisos.chipDetectado();
@@ -94,6 +104,18 @@ export function conectarPuenteNativo(ventana: Window = window): Nativo | null {
       },
       estadoNfc,
       abrirAjustesNfc: () => puente.abrirAjustesNfc(),
+    },
+    camaraCan: {
+      abrir(alVer, alFallar) {
+        const esta = { alVer, alFallar };
+        camara = esta;
+        puente.abrirCamaraCan();
+        return () => {
+          if (camara !== esta) return;
+          camara = null;
+          puente.cerrarCamaraCan();
+        };
+      },
     },
     vibrador: {
       vibrar(patron) {

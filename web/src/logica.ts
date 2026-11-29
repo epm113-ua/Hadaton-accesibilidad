@@ -1,6 +1,6 @@
 // Lógica pura de la identificación (viene del prototipo de estados): no toca la página ni el dispositivo.
 // aplicar(estado, acción) devuelve el estado siguiente, con el aviso y la señal que percibe la persona.
-import type { DatosChip, DniLeido, EstadoNfc, MotivoSinLectura, Prioridad, Senal } from './puertos';
+import type { DatosChip, DniLeido, EstadoNfc, FalloCamara, MotivoSinLectura, Prioridad, Senal } from './puertos';
 
 /** Duración del vídeo de la prueba de vida. */
 export const DURACION_VIDEO_MS = 5000;
@@ -32,6 +32,8 @@ export type Ruta = 'chip' | 'foto';
 export type Paso =
   | 'inicio'
   | 'escribeCan'
+  | 'camaraCan'
+  | 'leeCan'
   | 'buscaChip'
   | 'leeChip'
   | 'leeDatos'
@@ -50,7 +52,7 @@ export type Paso =
  * Pasos a los que se puede volver tras la Ayuda humana o una pausa: desde la lectura del chip se vuelve a buscarlo,
  * desde la grabación a empezar el vídeo, y desde «Activa el NFC» a donde iba la persona (y se mira otra vez el NFC).
  */
-type PasoDeVuelta = Exclude<Paso, 'leeChip' | 'leeDatos' | 'grabando' | 'nfcApagado' | 'ayudaHumana' | 'pausa' | 'terminada'>;
+type PasoDeVuelta = Exclude<Paso, 'leeCan' | 'leeChip' | 'leeDatos' | 'grabando' | 'nfcApagado' | 'ayudaHumana' | 'pausa' | 'terminada'>;
 
 /** Lo que la persona escribió en el paso 2 del alta y se compara con el chip. Fechas en AAAA-MM-DD, nacionalidad en ISO (ESP). */
 export type CampoPaso2 = 'nombre' | 'primerApellido' | 'segundoApellido' | 'fechaNacimiento' | 'nacionalidad';
@@ -61,6 +63,11 @@ export type Coincidencias = Record<CampoPaso2, boolean>;
 export type Accion =
   | { tipo: 'empezar' }
   | { tipo: 'escribirCan'; can: string }
+  | { tipo: 'noSeMiCan' }
+  | { tipo: 'abrirCamaraCan' }
+  | { tipo: 'canLeido'; can: string }
+  | { tipo: 'camaraCanFallida'; motivo: FalloCamara }
+  | { tipo: 'escribirloYo' }
   | { tipo: 'chipDetectado' }
   | ({ tipo: 'lecturaCompleta' } & DniLeido)
   | { tipo: 'leyendoDatos' }
@@ -101,8 +108,12 @@ export interface Estado {
   nivelAyuda: number;
   /** Paso al que se vuelve tras la Ayuda humana o la pausa; null fuera de ellas. */
   vuelta: PasoDeVuelta | null;
-  /** CAN a medio escribir al irse a la Ayuda humana o a la pausa, para encontrarlo igual al volver. */
+  /** CAN a medio escribir al irse a la Ayuda humana o a la pausa, o leído por la cámara, para encontrarlo en las casillas. */
   borradorCan: string | null;
+  /** El último CAN que leyó la cámara; si no es null, la persona ya usó la cámara (para proponer el otro método). */
+  canDeLaCamara: string | null;
+  /** CAN rechazados por el chip seguidos; al segundo se propone el otro método. */
+  rechazosCan: number;
   /** Motivo por el que se rechazó la última acción; null si se aplicó. */
   rechazo: string | null;
 }
@@ -119,6 +130,8 @@ export function inicial(paso2: DatosPaso2 | null = null): Estado {
     nivelAyuda: 0,
     vuelta: null,
     borradorCan: null,
+    canDeLaCamara: null,
+    rechazosCan: 0,
     referenciaVideo: null,
     aviso: 'Primero tu DNI, luego un vídeo.',
     senal: 'atencion',
@@ -130,7 +143,9 @@ export function inicial(paso2: DatosPaso2 | null = null): Estado {
 /** Acciones que tienen sentido en cada paso. Cualquier otra se rechaza sin cambiar nada. */
 const PROPIAS: Record<Paso, Accion['tipo'][]> = {
   inicio: ['empezar', 'usarFoto'],
-  escribeCan: ['escribirCan'],
+  escribeCan: ['escribirCan', 'noSeMiCan'],
+  camaraCan: ['abrirCamaraCan', 'escribirloYo'],
+  leeCan: ['canLeido', 'camaraCanFallida', 'escribirloYo'],
   buscaChip: ['chipDetectado', 'lecturaCompleta', 'lecturaFallida', 'ayudaEspera', 'usarFoto'],
   leeChip: ['leyendoDatos', 'lecturaCompleta', 'lecturaFallida'],
   leeDatos: ['lecturaCompleta', 'lecturaFallida'],
@@ -186,6 +201,28 @@ function transicion(estado: Estado, accion: Accion): Estado {
     case 'escribirCan':
       if (!canCompleto(accion.can)) return { ...estado, aviso: 'Faltan dígitos: el CAN tiene 6.', senal: 'error' };
       return { ...estado, paso: 'buscaChip', can: accion.can, aviso: 'Apoya el DNI detrás del móvil.', senal: 'buscando' };
+    case 'noSeMiCan':
+      return { ...estado, paso: 'camaraCan', aviso: 'Pon tu DNI boca arriba en la mesa y el móvil encima.', senal: 'atencion' };
+    case 'abrirCamaraCan':
+      return { ...estado, paso: 'leeCan', aviso: 'Abro la cámara de atrás. Te voy guiando.', senal: 'atencion' };
+    case 'canLeido':
+      return {
+        ...estado,
+        paso: 'escribeCan',
+        borradorCan: accion.can,
+        canDeLaCamara: accion.can,
+        aviso: `Tu código CAN es el siguiente: ${accion.can.split('').join(', ')}.`,
+        senal: 'hecho',
+      };
+    case 'camaraCanFallida': {
+      const aviso =
+        accion.motivo === 'sinPermiso'
+          ? 'No se puede usar la cámara. Es necesario que le des permiso en los ajustes, o que escribas el CAN.'
+          : 'No se ha podido abrir la cámara. Es necesario que vuelvas a intentarlo, o que escribas el CAN.';
+      return { ...estado, paso: 'escribeCan', aviso, senal: 'error', error: aviso };
+    }
+    case 'escribirloYo':
+      return { ...estado, paso: 'escribeCan', aviso: 'Escribe los 6 dígitos del CAN.', senal: 'atencion' };
     case 'chipDetectado':
       return { ...estado, paso: 'leeChip', aviso: 'Chip encontrado. No lo muevas.', senal: 'quieto' };
     case 'lecturaCompleta': {
@@ -212,6 +249,8 @@ function transicion(estado: Estado, accion: Accion): Estado {
         dni: null,
         coincidencias: null,
         fallosLectura: 0,
+        rechazosCan: 0,
+        canDeLaCamara: null,
         aviso: 'Coge el DNI correcto y escribe su CAN.',
         senal: 'atencion',
       };
@@ -282,7 +321,13 @@ export const motivoPorNfc = (nfc: Exclude<EstadoNfc, 'activado'>): MotivoSinLect
  * para que nadie empiece un camino que su móvil no le deja terminar.
  */
 export const necesitaNfc = (antes: Estado, despues: Estado) =>
-  (despues.paso === 'escribeCan' || despues.paso === 'buscaChip') && antes.paso !== despues.paso && !leyendoChip(antes.paso);
+  (despues.paso === 'escribeCan' || despues.paso === 'buscaChip') &&
+  antes.paso !== despues.paso &&
+  !leyendoChip(antes.paso) &&
+  // Al volver de la cámara del CAN no: lo leído se dicta en «Escribe el CAN», y el NFC se mira antes de buscar el chip.
+  !CON_CAMARA_CAN.has(antes.paso);
+
+const CON_CAMARA_CAN: ReadonlySet<Paso> = new Set(['camaraCan', 'leeCan']);
 
 /** Con el NFC apagado o sin NFC, en vez de seguir se pide activarlo o se ofrece la foto. */
 export function segunNfc(estado: Estado, nfc: EstadoNfc): Estado {
@@ -302,8 +347,17 @@ export function senalVibrada(estado: Estado, vibracionDuranteLectura: 'toques' |
 function trasLecturaFallida(estado: Estado, motivo: MotivoSinLectura): Estado {
   switch (motivo) {
     case 'canIncorrecto': {
-      const aviso = 'Ese CAN no abre el chip. Es necesario que lo revises: son los 6 números de abajo a la derecha, en la cara de tu foto.';
-      return { ...estado, paso: 'escribeCan', can: null, aviso, senal: 'error', error: aviso };
+      // Al segundo CAN rechazado se propone el otro método: la cámara si lo escribió, escribirlo si lo leyó la cámara.
+      // Si ya usó la cámara (aunque luego corrigiera algún dígito), se le ofrecen los dos caminos.
+      const rechazosCan = estado.rechazosCan + 1;
+      const usoLaCamara = estado.canDeLaCamara !== null;
+      const aviso =
+        rechazosCan < 2
+          ? 'Ese CAN no abre el chip. Es necesario que lo revises: son los 6 números de abajo a la derecha, en la cara de tu foto.'
+          : usoLaCamara
+            ? 'Ese CAN tampoco abre el chip. Es necesario que lo revises: escríbelo tú, o vuelve a leerlo con la cámara y más luz.'
+            : 'Ese CAN tampoco abre el chip. Es necesario que pruebes a leerlo con la cámara: pulsa «No sé mi CAN».';
+      return { ...estado, paso: 'escribeCan', can: null, rechazosCan, aviso, senal: 'error', error: aviso };
     }
     case 'nfcApagado':
       return { ...estado, paso: 'nfcApagado', aviso: 'El NFC está apagado. Actívalo en los ajustes.', senal: 'error' };
@@ -336,6 +390,7 @@ function irseGuardando(estado: Estado, borradorCan: string | undefined): Estado 
 function pasoDeVuelta(estado: Estado): PasoDeVuelta {
   const { paso } = estado;
   if (leyendoChip(paso)) return 'buscaChip';
+  if (paso === 'leeCan') return 'camaraCan';
   if (paso === 'grabando') return 'video';
   if (paso === 'nfcApagado') return estado.can ? 'buscaChip' : 'escribeCan';
   if (paso === 'ayudaHumana' || paso === 'pausa' || paso === 'terminada') throw new Error(`No se vuelve a «${paso}».`);
@@ -346,6 +401,7 @@ function pasoDeVuelta(estado: Estado): PasoDeVuelta {
 const RECORDATORIO: Record<PasoDeVuelta, string> = {
   inicio: 'vamos a leer el chip de tu DNI.',
   escribeCan: 'escribe los 6 dígitos del CAN.',
+  camaraCan: 'pulsa «Abrir la cámara» para leer el CAN.',
   buscaChip: 'apoya el DNI detrás del móvil.',
   sinLectura: 'puedes hacer una foto del DNI.',
   sinNfc: 'puedes hacer una foto del DNI.',

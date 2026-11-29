@@ -49,6 +49,7 @@ const botonFoto = (despachar: Despachar) =>
 export type Pantalla =
   | 'inicio'
   | 'escribeCan'
+  | 'camaraCan'
   | 'acercaDni'
   | 'nfcApagado'
   | 'sinLectura'
@@ -66,6 +67,7 @@ export type Pantalla =
  */
 export function pantallaDe(paso: Paso): Pantalla {
   if (leyendoChip(paso)) return 'acercaDni';
+  if (paso === 'leeCan') return 'camaraCan';
   if (paso === 'grabando') return 'video';
   return paso;
 }
@@ -75,6 +77,7 @@ const LINEA_ESTADO: Partial<Record<Paso, string>> = {
   buscaChip: 'Buscando el chip…',
   leeChip: 'Chip encontrado. No lo muevas.',
   leeDatos: 'Leyendo tus datos…',
+  leeCan: 'Cámara abierta. Te voy guiando.',
   video: '',
   grabando: 'Grabando…',
 };
@@ -109,8 +112,8 @@ export function refrescar(contenedor: HTMLElement, estado: Estado) {
     contenedor.querySelector('.hdn-error-campo')?.remove();
     contenedor.querySelector('.hdn-codigo')?.classList.remove('hdn-codigo--error');
   }
-  // Mientras graba, el botón sigue en su sitio (no se pierde el foco) pero ya no hace nada.
-  if (estado.paso === 'grabando') contenedor.querySelector('.hdn-boton')?.setAttribute('aria-disabled', 'true');
+  // Mientras graba o con la cámara ya abierta, el botón sigue en su sitio (no se pierde el foco) pero ya no hace nada.
+  if (estado.paso === 'grabando' || estado.paso === 'leeCan') contenedor.querySelector('.hdn-boton')?.setAttribute('aria-disabled', 'true');
 }
 
 /** Pinta la pantalla del paso actual y devuelve su título, que recibirá el foco. */
@@ -158,9 +161,19 @@ export function pintar(contenedor: HTMLElement, estado: Estado, despachar: Despa
         campo.nodo.classList.add('hdn-codigo--error');
         cuerpo.push(errorDeCampo(estado.error));
       }
-      cuerpo.push(continuar);
+      cuerpo.push(continuar, enlaceDeAccion('No sé mi CAN', () => despachar({ tipo: 'noSeMiCan' })));
       break;
     }
+
+    case 'camaraCan':
+      h1.textContent = 'Leemos tu CAN con la cámara';
+      cuerpo.push(
+        elemento('p', 'hdn-texto', 'Pon tu DNI boca arriba en la mesa y sujeta el móvil encima. ', negrita('Te iremos guiando.')),
+        lineaDeEstado(estado),
+        botonPrincipal('Abrir la cámara', () => despachar({ tipo: 'abrirCamaraCan' })),
+        botonSecundario('Prefiero escribirlo', () => despachar({ tipo: 'escribirloYo' })),
+      );
+      break;
 
     case 'acercaDni':
       h1.textContent = 'Acerca tu DNI al móvil';
@@ -308,4 +321,10 @@ function campoCan(inicial: string) {
 /** Lo que hay escrito en el campo del CAN de la pantalla actual (undefined si no está esa pantalla). */
 export function borradorCan(contenedor: HTMLElement): string | undefined {
   return contenedor.querySelector<HTMLInputElement>('#hdn-can')?.value;
+}
+
+/** Muestra en la línea de estado de la pantalla actual lo que se acaba de decir (por ejemplo, la guía de la cámara). */
+export function mostrarEnLinea(contenedor: HTMLElement, texto: string) {
+  const linea = contenedor.querySelector('.hdn-estado');
+  if (linea) linea.textContent = texto;
 }
