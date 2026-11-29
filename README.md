@@ -1,10 +1,21 @@
 # Sabadell te guía
 
-Equipo Hadatón · I Hackathon de Tecnologías Accesibles e Inclusivas (Alicante, 2026) · Reto de Banco Sabadell.
+**Sabadell te guía by HDN** · Equipo Hadatón · I Hackathon de Tecnologías Accesibles e Inclusivas (Alicante, 2026) · Reto de Banco Sabadell.
 
-Sabadell te guía es la **Contratación asistida**: una capa que se incluye en el alta que Sabadell ya tiene y hace accesible la identificación para personas con discapacidad visual, con voz y vibraciones. En lugar de fotografiar el DNI, la persona lo acerca al móvil y se lee su chip; el CAN se escribe o lo lee la cámara, y la vídeo-identificación se guía con voz y vibraciones.
+Sabadell te guía es la **Contratación asistida**: una capa que se incluye en el alta que Sabadell ya tiene y hace accesible la identificación para personas con discapacidad visual, con su propia voz, sonidos y vibraciones. En lugar de fotografiar el DNI, la persona lo acerca al móvil y se lee su chip; el CAN se escribe o lo lee la cámara, y la vídeo-identificación se guía con voz, sonidos y vibraciones.
 
-Perfiles: persona ciega (con TalkBack o VoiceOver) y persona con baja visión.
+Perfiles: persona ciega (con la voz de la app, con o sin TalkBack) y persona con baja visión.
+
+## Instalar la app sin Android Studio
+
+Cada cambio en `main` compila la app en GitHub y la publica en **Releases** del repositorio como `SabadellTeGuia.apk` (las ramas publican versiones de prueba, marcadas como «Pre-release»).
+
+1. Descarga `SabadellTeGuia.apk` de la última versión de Releases (hay que entrar con una cuenta con acceso al repositorio).
+2. Compártelo por WhatsApp **como documento** (clip → Documento), no como foto ni como enlace.
+3. En el móvil Android que lo recibe, abre el archivo desde WhatsApp y acepta «Instalar apps desconocidas» para WhatsApp (o para Mis archivos) cuando el móvil lo pida. Play Protect puede avisar de que es una app desconocida: es un prototipo sin publicar en Google Play.
+4. Si ya tenías la versión antigua, «HDN ID Accesible», desinstálala: la nueva se llama «Sabadell te guía» y se instala aparte.
+
+La app no pide permiso de Internet (GitHub lo comprueba en cada compilación) y los datos del DNI no salen del móvil. Va firmada con una clave de prueba del prototipo (`android/app/firma-prototipo.jks`, sin valor fuera de la demo), así que las versiones nuevas se instalan encima de las anteriores.
 
 Entrega: lunes 30/11, a la 1 y poco más.
 
@@ -18,7 +29,8 @@ Entrega: lunes 30/11, a la 1 y poco más.
 | `docs/ensayo-del-directo.md` | Cómo preparar el móvil, proyectarlo con scrcpy, grabar el clip de respaldo y ensayar el directo. |
 | `.scratch/sabadell-te-guia/issues/` | Los 13 tickets, numerados por dependencias, con responsable y criterios de aceptación. |
 | `web/` | Sabadell te guía: el módulo web (API, lógica, pantallas), sus tests y la demo (`web/src/demo/`, `web/demo/`). |
-| `android/` | La app de la demo: la misma web con la lectura real del chip, la cámara del CAN (ML Kit) y la vibración nativa. |
+| `android/` | La app de la demo: la misma web con la lectura real del chip, la cámara del CAN con vista previa (ML Kit), la voz de Android y la vibración nativa. |
+| `.github/workflows/apk.yml` | Compila la app en GitHub y publica el APK en Releases. |
 | `prototipos/prototipo-estados-identificacion.html` | Prototipo anterior de la lógica de estados, con recorridos y señales hápticas. Su panel braille era del perfil sordociego, ya descartado; la lógica vigente está en `web/`. |
 | `scripts/` | Comprobación del prototipo (`node scripts/comprobar_prototipo.js prototipos/prototipo-estados-identificacion.html`) y capturas con Playwright. |
 
@@ -37,7 +49,16 @@ Abre http://localhost:8765/demo/ con el ancho de un móvil. Para verla en el mó
 
 El recorrido completo (ticket 12) va de la réplica del paso 3/6 a «Hemos recibido tu identificación»: CAN escrito o leído con la cámara, lectura del chip, datos y vídeo guiado. El vídeo usa la cámara frontal de verdad (el navegador pide permiso), detecta la cara en el propio móvil (MediaPipe, sin Internet) y graba 5 segundos que no salen del móvil. La vídeo-identificación guiada también está sola en http://localhost:8765/demo/cara.html.
 
-En el navegador, el chip y la cámara del CAN son simulados (datos de ejemplo de «Lucía Martín Pérez», CAN 123456). Dentro de la app Android (`android/`), el mismo recorrido lee el chip de verdad y el CAN con ML Kit. Con TalkBack activado se oyen los avisos, y en Chrome para Android vibra; en pantalla aparece también cada vibración, con su nombre y su ritmo.
+En el navegador, el chip y la cámara del CAN son simulados (datos de ejemplo de «Lucía Martín Pérez», CAN 123456). Dentro de la app Android (`android/`), el mismo recorrido lee el chip de verdad y el CAN con ML Kit, con la vista previa de la cámara. En pantalla aparece también cada vibración, con su nombre y su ritmo.
+
+### Voz de la app y sonidos
+
+En la app, Sabadell te guía habla con su propia voz (la de Android): dice cada pantalla al llegar, cada aviso y cada indicación de la guía al momento, sin esperar a TalkBack. Cada aviso suena, y al buscar el chip, el CAN o la cara suena un **pitido de guía** que va más rápido cuanto más cerca está la posición buena (con el DNI apoyado, un tic por segundo: no vibra para no moverlo).
+
+- **Sin TalkBack:** se toca para oír y se toca otra vez para pulsar (o dos toques rápidos en cualquier sitio pulsan lo último que se oyó). Deslizar a la derecha o a la izquierda pasa de una cosa a otra. El CAN se escribe con un teclado de números grande que dice cada número.
+- **Con TalkBack:** los toques son de TalkBack; la voz de la app dice los avisos y la guía, y se calla en cuanto se toca la pantalla para que no se pisen.
+
+En el navegador la voz y los sonidos están con `?voz`. En la app, `?voz=no` los quita y vuelve a avisar por TalkBack.
 
 Para ensayar los avisos en el navegador, añade a la dirección:
 
@@ -49,6 +70,7 @@ Para ensayar los avisos en el navegador, añade a la dirección:
 - `?video=simulado`: el vídeo no usa la cámara; una cara simulada acaba bien colocada.
 - `?directo`: el directo (ver `docs/ensayo-del-directo.md`). Usa el CAN guardado en el móvil (en el navegador, 123456), así que «Empezar» va directo a «Acerca tu DNI al móvil», y tapa el número del DNI y las fechas en «¿Son correctos tus datos?».
 - `?tapar`: solo tapa esos datos, para grabar el vídeo con un DNI de verdad.
+- `?voz`: la voz propia y los sonidos de la app también en el navegador (en la app están siempre; `?voz=no` los quita).
 
 La lógica de la página está en `web/src/demo/recorrido.ts`, con sus tests en `web/test/demo.test.ts`.
 

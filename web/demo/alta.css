@@ -19,7 +19,8 @@
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html { -webkit-text-size-adjust: 100%; }
+/* Deslizar a los lados recorre la pantalla con la voz: que el navegador no lo tome por «volver atrás». */
+html { -webkit-text-size-adjust: 100%; overscroll-behavior-x: none; }
 body { margin: 0; font-family: var(--fuente); color: var(--negro); background: var(--blanco); line-height: 1.4; }
 
 /* Cabecera negra */
@@ -129,7 +130,9 @@ body { margin: 0; font-family: var(--fuente); color: var(--negro); background: v
 .hdn-camara-abierta #paso > .hdn-boton, .hdn-camara-abierta #paso > .hdn-boton + .hdn-boton { margin-top: 10px; }
 .hdn-camara-abierta #paso > .demo-camara { flex: 1 1 auto; min-height: 140px; width: 100%; max-width: none; margin: 4px 0; object-fit: contain; }
 /* La cámara del CAN la pinta la app encima de este hueco; en el navegador (cámara simulada) se ve el hueco. */
-.demo-camara--can { position: relative; background: #111; }
+.demo-camara--can { position: relative; background: #111; transform: none; }
+/* La vibración visible, debajo de los botones (sin taparlos), con la cámara abierta. */
+.hdn-camara-abierta .demo-vibracion { bottom: 34px; }
 .demo-camara--simulada::after { content: 'Cámara simulada'; position: absolute; inset: 0; display: grid; place-items: center; color: #bbb; font-size: 0.95rem; }
 
 /* Teclado de números grande para escribir el CAN con la voz de la app. */

@@ -15,7 +15,9 @@ export function vozWeb(ventana: Window = window): Voz {
     const voces = sintesis.getVoices();
     return voces.find((v) => v.lang === 'es-ES') ?? voces.find((v) => v.lang.startsWith('es'));
   };
-  let turno = 0;
+  // Lo que se pide en «cola» mientras espera una frase que interrumpe se dice después de ella, en orden.
+  let enEspera: string[] | null = null;
+  let temporizador: number | undefined;
   const hablar = (texto: string) => {
     const frase = new SpeechSynthesisUtterance(texto);
     frase.lang = 'es-ES';
@@ -28,18 +30,23 @@ export function vozWeb(ventana: Window = window): Voz {
     decir(texto, modo) {
       if (!texto.trim()) return;
       if (modo === 'cola') {
-        hablar(texto);
+        if (enEspera) enEspera.push(texto);
+        else hablar(texto);
         return;
       }
       // Chrome a veces pierde la frase si se habla justo después de cancelar: se espera un instante.
-      const este = ++turno;
       sintesis.cancel();
-      ventana.setTimeout(() => {
-        if (este === turno) hablar(texto);
+      ventana.clearTimeout(temporizador);
+      enEspera = [texto];
+      temporizador = ventana.setTimeout(() => {
+        const frases = enEspera ?? [];
+        enEspera = null;
+        frases.forEach(hablar);
       }, 40);
     },
     callar() {
-      turno++;
+      ventana.clearTimeout(temporizador);
+      enEspera = null;
       sintesis.cancel();
     },
   };

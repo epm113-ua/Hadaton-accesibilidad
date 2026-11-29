@@ -1,12 +1,16 @@
-# App Android de la demo (tickets 02, 03, 07, 08 y 12)
+# App Android de Sabadell te guía (tickets 02, 03, 07, 08 y 12)
 
 Una vista web con las páginas de Sabadell te guía y un puente nativo (`window.HdnPuente`) para lo que la web no puede hacer:
 
 - leer el chip del DNI (PACE con CAN, jMRTD);
 - comprobar la firma del Estado sobre los datos;
-- vibrar en cualquier móvil.
+- vibrar en cualquier móvil;
+- hablar con la voz propia de la app (TextToSpeech de Android, en español), al momento y sin esperar a TalkBack;
+- enseñar la vista previa de la cámara del CAN (CameraX) en el hueco que deja la página.
 
 La cámara frontal de la vídeo-identificación guiada la usa la propia web, también dentro del recorrido completo; la app solo le da el permiso, y únicamente a sus páginas.
+
+**Para instalarla sin compilar:** el APK de cada versión está en Releases del repositorio (ver el README principal). GitHub lo compila con `.github/workflows/apk.yml`, comprueba que no pide permiso de Internet y lo firma con la clave de prueba del prototipo (`app/firma-prototipo.jks`), la misma que usa Android Studio, así que una versión se instala encima de otra. El paquete es `es.hadaton.sabadelltegua`: la versión antigua («HDN ID Accesible», `es.hadaton.hdnid`) se instala aparte y conviene desinstalarla.
 
 La app no pide permiso de Internet: ni los datos del DNI ni el vídeo salen del móvil. ML Kit trae una biblioteca de estadísticas que añade ese permiso; el manifiesto lo quita (compruébalo en el manifiesto final: *Build → Analyze APK*).
 
@@ -62,7 +66,7 @@ Apunta el resultado en `docs/decisiones-del-diseno.md` (la propuesta pendiente d
 
 ## Probar el CAN con la cámara (criterio del ticket 08)
 
-La cámara de atrás se abre sin vista previa y ML Kit reconoce el texto en el propio móvil (el modelo va dentro de la app: no necesita Internet). A la web solo llegan las líneas de texto con su posición; la imagen ni se guarda ni se envía.
+La cámara de atrás se abre con su vista previa, centrada y ajustada a la pantalla, y ML Kit reconoce el texto en el propio móvil (el modelo va dentro de la app: no necesita Internet). La vista previa la pinta la app encima del hueco que deja la página (la página le dice dónde está cada vez que cambia) y tiene la misma proporción que la imagen que se analiza: se ve exactamente lo que lee ML Kit. A la web solo llegan las líneas de texto con su posición; la imagen ni se guarda ni se envía.
 
 1. En «Escribe el CAN de tu DNI», pulsa «No sé mi CAN» y luego «Abrir la cámara» (la primera vez pide el permiso).
 2. Pon el DNI en la mesa, con la foto hacia arriba, y el móvil encima, en vertical. La voz guía: «No veo el DNI…», «Esa es la parte de atrás…», «Sube un poco el móvil…», «Baja un poco el móvil», «Así está bien. No muevas el móvil.».
@@ -94,17 +98,25 @@ Esos certificados hay que ponerlos en `app/src/main/assets/csca/` (ver el `LEEME
 
 | Archivo | Qué hace |
 |---|---|
-| `MainActivity.kt` | Vista web que sirve `assets/` como `https://appassets.androidplatform.net/assets/…`, sin acceso a archivos ni a Internet. Solo abre páginas de la propia app y solo a ellas les da la cámara (imagen, sin micrófono). |
-| `PuenteHdn.kt` | `window.HdnPuente`: estado del NFC, abrir sus ajustes, leer y cancelar, vibrar, guardar el CAN, abrir y cerrar la cámara del CAN. El contrato con la web está en `web/src/nativo.ts`. |
-| `CamaraCanNativa.kt` | Cámara de atrás sin vista previa (CameraX) y reconocimiento de texto con ML Kit en el propio móvil. Envía a la web las líneas de texto con su posición; la guía y la elección del CAN están en `web/src/guiaCan.ts`. |
+| `MainActivity.kt` | Vista web que sirve `assets/` como `https://appassets.androidplatform.net/assets/…`, sin acceso a archivos ni a Internet. Solo abre páginas de la propia app y solo a ellas les da la cámara (imagen, sin micrófono). Encima, la vista previa de la cámara del CAN (no recibe toques y TalkBack no la ve). Con TalkBack, al tocar la pantalla calla la voz de la app. |
+| `PuenteHdn.kt` | `window.HdnPuente`: estado del NFC, abrir sus ajustes, leer y cancelar, vibrar, guardar el CAN, abrir y cerrar la cámara del CAN y colocar su vista previa, hablar y callar, y si TalkBack está encendido (avisa a la web si cambia). El contrato con la web está en `web/src/nativo.ts`. |
+| `CamaraCanNativa.kt` | Cámara de atrás con vista previa (CameraX, 16:9) y reconocimiento de texto con ML Kit en el propio móvil. Envía a la web las líneas de texto con su posición; la guía y la elección del CAN están en `web/src/guiaCan.ts`. |
+| `Voz.kt` | La voz propia de la app (TextToSpeech, español de España, algo más rápida que la normal). Cada aviso nuevo puede cortar el anterior. Suena por el volumen multimedia: los botones de volumen la suben y la bajan. |
 | `LectorDni.kt` | Lectura del chip: PACE con el CAN, DG1 y EF.SOD. Avisa de «chip detectado» (solo si es un DNI) y de «leyendo» (el CAN lo ha abierto). Distingue el DNI separado, el CAN incorrecto y otros errores. |
 | `ComprobacionFirma.kt` | Las tres comprobaciones de la firma («passive authentication» de ICAO). |
 | `Criptografia.kt` | Bouncy Castle completo: el DNI usa curvas Brainpool que el de Android no trae. |
 | `Vibracion.kt` | Reproduce el patrón que le manda la web (los patrones están en `web/src/logica.ts`). |
 
+## Voz de la app, sonidos y TalkBack
+
+- **Sin TalkBack** (lo normal en la demo): al abrir la app la voz explica cómo se maneja y lee la pantalla. Un toque dice lo que hay bajo el dedo (y se marca con un borde azul); otro toque sobre lo mismo lo pulsa, igual que dos toques rápidos en cualquier sitio. Deslizar a la derecha o a la izquierda, por el centro de la pantalla (no desde el borde, que en Android es «atrás»), pasa a lo siguiente o a lo anterior.
+- **Con TalkBack**: los toques son de TalkBack. La voz de la app dice cada pantalla, los avisos y la guía al momento, y se calla en cuanto se toca la pantalla, para no pisarse con TalkBack. El foco ya no salta al título.
+- **Sonidos**: cada aviso suena con su señal (atención, buscando, cerca, quieto, hecho, error) y suena un pitido de guía, más rápido cuanto más cerca de la posición buena: radar lento buscando el chip, tic por segundo con el DNI apoyado o grabando, y en las cámaras del CAN y de la cara, lento lejos, rápido cerca y muy rápido bien colocado.
+- Para volver a los avisos por TalkBack, abre el recorrido con `?voz=no`.
+
 ## Si no compila o no lee
 
-Esta app se escribió sin poder compilarla, porque en el entorno donde se hizo no había SDK de Android. Lo más probable es que falle en estos puntos:
+GitHub Actions compila la app en cada cambio. Si falla, abre una incidencia en el repositorio con los errores. Lo que más ha fallado o puede fallar:
 
 - **Versión de jMRTD.** Está fijada en la 0.7.42, junto con `scuba-sc-android` 0.0.26.
 - **Clases de Bouncy Castle duplicadas.** El `build.gradle.kts` ya excluye las de `jdk15on`.
@@ -117,6 +129,6 @@ Esta app se escribió sin poder compilarla, porque en el entorno donde se hizo n
 El recorrido de la app (`index.html`) ya une todas las piezas: CAN escrito o leído con la cámara, Lectura del chip real, datos y vídeo guiado con la cámara frontal. Tras «Empezar el vídeo» la app pide el permiso de la cámara la primera vez; con la cara bien colocada graba sola 5 segundos y termina en «Hemos recibido tu identificación».
 
 1. Recorre todo con TalkBack: la cámara frontal se abre en el vídeo y se apaga al terminar, al pedir Ayuda humana o al pasar la app a segundo plano.
-2. Comprueba que la detección de caras funciona dentro de la vista web (la vista previa sale bajo «Empezar el vídeo» y la voz dice «No te muevas.» con la cara bien). Si no detecta nada, mira la consola de la vista web en `chrome://inspect`: los archivos de MediaPipe se sirven desde `assets/web/dist/mediapipe/`.
+2. Comprueba que la detección de caras funciona dentro de la vista web (la vista previa sale centrada y ajustada a la pantalla, entre la indicación y el botón, y la voz dice «No te muevas.» con la cara bien). Si no detecta nada, mira la consola de la vista web en `chrome://inspect`: los archivos de MediaPipe se sirven desde `assets/web/dist/mediapipe/`.
 3. Para el directo, guarda el CAN en `lectura.html` y abre el recorrido con `?directo` (enlace «Ir al recorrido del directo» o el comando de arriba). Todo lo demás está en `docs/ensayo-del-directo.md`.
 

@@ -17,7 +17,7 @@ Cómo se escribe el CAN o cómo lo lee la cámara se enseña en el vídeo (ticke
 
 ## Preparar el móvil (el día antes)
 
-1. **App instalada** y compilada con la web al día (`android/README.md`, «Compilar y abrir»).
+1. **App instalada**: la última `SabadellTeGuia.apk` de Releases (ver el README principal), o compilada en Android Studio con la web al día.
 2. **El mismo móvil y el mismo DNI, sin funda.** Buscad dónde lee el chip ese móvil y marcadlo con una pegatina en la parte de atrás.
 3. **Guardar el CAN** en la página de lectura (`lectura.html`): se escribe, se pulsa «Leer el DNI» y queda guardado. Ahí mismo, las **diez lecturas seguidas sin fallo** del ticket 02.
 4. **Abrir el recorrido del directo:** en `lectura.html`, el enlace «Ir al recorrido del directo», o con el móvil conectado:
@@ -26,7 +26,7 @@ Cómo se escribe el CAN o cómo lo lee la cámara se enseña en el vídeo (ticke
    ```
    Si no hay CAN guardado, la página lo avisa («no hay ningún CAN guardado») y pide escribirlo.
 5. **Dar el permiso de la cámara** haciendo un recorrido completo de ensayo, para que en directo no salga el diálogo del permiso.
-6. **TalkBack activado**, con el volumen y la velocidad de voz que se entiendan en la sala.
+6. **TalkBack apagado**: habla la voz de la app, que no se retrasa. Subid el **volumen multimedia** (los botones de volumen con la app abierta) hasta que se entienda en la sala. Si alguien prefiere TalkBack, también funciona: la voz de la app se calla al tocar la pantalla.
 7. **No molestar** activado, para que no aparezcan notificaciones en la proyección.
 
 ## Proyectar con scrcpy
@@ -39,7 +39,8 @@ scrcpy --stay-awake --show-touches
 
 - `--stay-awake` impide que la pantalla se apague mientras está conectado; `--show-touches` enseña los toques en la pantalla del móvil.
 - Las vibraciones se ven en la pantalla de la demo: el indicador «📳 Buscando», «📳 Hecho»… se resalta en cada vibración y se apaga en cada pausa, con el ritmo de la señal.
-- La voz de TalkBack tiene que oírse en la sala. Las versiones recientes de scrcpy pueden llevar el sonido del móvil al portátil; comprobad en el ensayo por dónde sale (portátil o altavoz del móvil cerca del micrófono).
+- La voz y los sonidos de la app tienen que oírse en la sala. Salen por el volumen multimedia; las versiones recientes de scrcpy pueden llevar ese sonido al portátil. Comprobad en el ensayo por dónde sale (portátil o altavoz del móvil cerca del micrófono).
+- Con la cámara abierta (CAN o vídeo), la pantalla se ajusta sola: la imagen queda en el centro y entera, sin desplazarse.
 
 ## Que no se vean datos sensibles
 
@@ -64,11 +65,11 @@ scrcpy --stay-awake --show-touches --record respaldo-lectura.mp4
 
 ## Prueba con los ojos cerrados
 
-Criterio del ticket: alguien que no lo ha programado hace el recorrido completo con TalkBack y los ojos cerrados.
+Criterio del ticket: alguien que no lo ha programado hace el recorrido completo con los ojos cerrados, guiándose solo por la voz y los sonidos de la app (sin TalkBack).
 
-1. Abre la app sin `?directo` (el recorrido normal): así también escribe el CAN o lo lee con la cámara («No sé mi CAN»).
+1. Abre la app sin `?directo` (el recorrido normal): así también escribe el CAN con el teclado grande o lo lee con la cámara («No sé mi CAN»). Recordatorio: un toque para oír, otro para pulsar; deslizar por el centro para pasar de una cosa a otra.
 2. Quien observa no ayuda, salvo que la persona lo pida (eso cuenta como Ayuda humana).
-3. Apuntad dónde se atasca, cuánto tarda, si entiende cada vibración y si algún aviso se pisa con TalkBack.
+3. Apuntad dónde se atasca, cuánto tarda, si entiende cada vibración y cada sonido, y si algún aviso llega tarde o se corta.
 4. Apuntad lo que haya que cambiar en `docs/decisiones-del-diseno.md`.
 
 ## Lista para el ensayo general
@@ -76,7 +77,7 @@ Criterio del ticket: alguien que no lo ha programado hace el recorrido completo 
 - [ ] Diez lecturas seguidas sin fallo con el móvil y el DNI del directo, sin funda.
 - [ ] CAN guardado y recorrido abierto con `?directo`.
 - [ ] Permiso de cámara ya dado.
-- [ ] scrcpy proyectando, con las vibraciones visibles y la voz audible en la sala.
+- [ ] scrcpy proyectando, con las vibraciones visibles y la voz y los sonidos audibles en la sala.
 - [ ] En la proyección no se ve el número del DNI ni otros datos sensibles.
 - [ ] Clip de respaldo grabado y probado en el portátil de la presentación.
-- [ ] Recorrido completo con TalkBack y los ojos cerrados, por alguien que no lo ha programado.
+- [ ] Recorrido completo con los ojos cerrados y la voz de la app, por alguien que no lo ha programado.
