@@ -88,6 +88,8 @@ dependencies {
     // (funciona sin Internet y sin Google Play Services).
     implementation("androidx.camera:camera-camera2:1.3.4")
     implementation("androidx.camera:camera-lifecycle:1.3.4")
+    // Vista previa de la cámara del CAN.
+    implementation("androidx.camera:camera-view:1.3.4")
     implementation("com.google.mlkit:text-recognition:16.0.1")
 
     // Lectura del chip del DNI (PACE con CAN) y comprobación de su firma.

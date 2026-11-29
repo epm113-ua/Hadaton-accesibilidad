@@ -1,7 +1,7 @@
 // Captura guiada del anverso para leer el CAN: con las líneas de texto que reconoce la cámara de atrás, se decide qué
 // decirle a la persona y qué número vale como CAN. La cámara solo informa; las decisiones se toman aquí.
 import { PATRONES, prioridadDe } from './logica';
-import type { Anunciador, CamaraCan, FalloCamara, LineaTexto, Senal, Vibrador } from './puertos';
+import type { Anunciador, CamaraCan, FalloCamara, LineaTexto, Ritmo, Senal, Vibrador } from './puertos';
 
 export type IndicacionCan = 'sinDni' | 'reverso' | 'girar' | 'alejar' | 'acercar' | 'centrar' | 'leyendo';
 
@@ -23,6 +23,17 @@ const SENALES: Record<IndicacionCan, Senal> = {
   acercar: 'atencion',
   centrar: 'atencion',
   leyendo: 'cerca',
+};
+
+/** El pitido de guía de cada indicación: más rápido cuanto más cerca de poder leer el CAN. */
+export const RITMO_CAN: Record<IndicacionCan, Ritmo> = {
+  sinDni: 'buscando',
+  reverso: 'lejos',
+  girar: 'lejos',
+  alejar: 'cerca',
+  acercar: 'cerca',
+  centrar: 'cerca',
+  leyendo: 'centrado',
 };
 
 /** Cuánto se acerca cada indicación a poder leer el CAN: llegar a una mejor que la mejor alcanzada es avanzar. */
@@ -97,6 +108,8 @@ export interface OpcionesCaptura {
   ahora?: () => number;
   /** Cada indicación que se dice, para mostrarla también en pantalla. */
   alIndicar?: (texto: string) => void;
+  /** El pitido de guía de cada imagen analizada (sin esperar a que toque decir algo). */
+  alRitmo?: (ritmo: Ritmo) => void;
   alTerminar: (fin: FinCaptura) => void;
 }
 
@@ -136,6 +149,7 @@ export function capturarCan(opciones: OpcionesCaptura): () => void {
     (lineas) => {
       if (terminada) return;
       const { indicacion, can } = guiaCan(lineas);
+      opciones.alRitmo?.(RITMO_CAN[indicacion]);
       if (can && can === canAnterior) {
         terminar({ ok: true, can });
         return;

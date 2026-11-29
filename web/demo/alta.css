@@ -116,3 +116,27 @@ body { margin: 0; font-family: var(--fuente); color: var(--negro); background: v
 
 /* Aviso de la demo cuando se pide Ayuda humana (ticket 09): en el prototipo no se llama a nadie. Va en el flujo, sin tapar nada. */
 .demo-aviso { margin: 12px 13px 0; padding: 10px 14px; border-radius: 8px; background: #222; color: #fff; font-size: 0.9rem; }
+
+/* Con la cámara abierta (CAN o vídeo), la pantalla se ajusta al móvil: sin cabecera ni desplazamiento, la imagen ocupa
+   el centro y crece o encoge para caber entera entre lo que dice la guía (arriba) y los botones (abajo). */
+.hdn-camara-abierta { overflow: hidden; }
+.hdn-camara-abierta .alta-cabecera, .hdn-camara-abierta .alta-progreso, .hdn-camara-abierta .demo-aviso { display: none; }
+.hdn-camara-abierta #paso { display: flex; flex-direction: column; height: 100vh; height: 100dvh; margin: 0 auto; padding: 14px 13px 90px; overflow: hidden; }
+.hdn-camara-abierta #paso > * { flex: none; }
+.hdn-camara-abierta #paso > .hdn-texto { display: none; }
+.hdn-camara-abierta #paso > .hdn-titulo { margin: 0 0 8px; font-size: 1.45rem; }
+.hdn-camara-abierta #paso > .hdn-estado { margin: 0 0 6px; color: var(--negro); font-size: 1.15rem; font-weight: 700; text-align: center; }
+.hdn-camara-abierta #paso > .hdn-boton, .hdn-camara-abierta #paso > .hdn-boton + .hdn-boton { margin-top: 10px; }
+.hdn-camara-abierta #paso > .demo-camara { flex: 1 1 auto; min-height: 140px; width: 100%; max-width: none; margin: 4px 0; object-fit: contain; }
+/* La cámara del CAN la pinta la app encima de este hueco; en el navegador (cámara simulada) se ve el hueco. */
+.demo-camara--can { position: relative; background: #111; }
+.demo-camara--simulada::after { content: 'Cámara simulada'; position: absolute; inset: 0; display: grid; place-items: center; color: #bbb; font-size: 0.95rem; }
+
+/* Teclado de números grande para escribir el CAN con la voz de la app. */
+.hdn-teclado { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 0 0 8px; }
+.hdn-tecla { min-height: 64px; border: 1px solid var(--borde-campo); border-radius: 8px; background: var(--blanco); color: var(--negro); font: inherit; font-size: 1.7rem; cursor: pointer; }
+.hdn-tecla--borrar { font-size: 1.05rem; }
+.hdn-tecla:active { background: var(--campo); }
+
+/* Lo que acaba de decir la voz al tocarlo (y se pulsa con otro toque): se ve para quien acompaña o tiene resto visual. */
+.hdn-voz-foco { outline: 4px solid var(--azul) !important; outline-offset: 3px; border-radius: 4px; }

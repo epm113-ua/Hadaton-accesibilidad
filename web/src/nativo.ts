@@ -2,7 +2,18 @@
 // La app expone window.HdnPuente (solo admite texto) y responde llamando a window.hdnNativo.recibir('<json>').
 import { datosDesdeDg1 } from './mrz';
 import { motivoPorNfc } from './logica';
-import type { AvisosLectura, CamaraCan, EstadoNfc, FalloCamara, LecturaChip, LectorChip, LineaTexto, MotivoSinLectura, Vibrador } from './puertos';
+import type {
+  AvisosLectura,
+  CamaraCan,
+  EstadoNfc,
+  FalloCamara,
+  LecturaChip,
+  LectorChip,
+  LineaTexto,
+  MotivoSinLectura,
+  Vibrador,
+  Voz,
+} from './puertos';
 
 /** Lo que la app Android expone a la página como window.HdnPuente. */
 export interface PuenteNativo {
@@ -16,9 +27,19 @@ export interface PuenteNativo {
   guardarCan(can: string): void;
   /** Abre los ajustes del móvil donde se activa el NFC. */
   abrirAjustesNfc(): void;
-  /** Abre la cámara de atrás con el reconocimiento de texto (ML Kit), sin vista previa. */
+  /** Abre la cámara de atrás con el reconocimiento de texto (ML Kit). */
   abrirCamaraCan(): void;
   cerrarCamaraCan(): void;
+  /**
+   * Dónde se ve la vista previa de la cámara del CAN, en píxeles de la página:
+   * «{"x","y","ancho","alto","anchoVentana"}». Con «», se oculta.
+   */
+  colocarVistaCamara(json: string): void;
+  /** La voz de Android. Con «interrumpir», corta lo que estuviera diciendo. */
+  hablar(texto: string, interrumpir: boolean): void;
+  callar(): void;
+  /** ¿Está encendido TalkBack (la exploración táctil)? */
+  lectorDePantalla(): boolean;
 }
 
 /**
@@ -32,14 +53,30 @@ export type EventoNativo =
   | { tipo: 'lectura'; ok: true; dg1: string; firmaComprobada: boolean }
   | { tipo: 'lectura'; ok: false; motivo: MotivoSinLectura; detalle?: string }
   | { tipo: 'textoCamara'; lineas: LineaTexto[] }
-  | { tipo: 'camaraFallida'; motivo: FalloCamara };
+  | { tipo: 'camaraFallida'; motivo: FalloCamara }
+  | { tipo: 'lectorDePantalla'; activo: boolean };
+
+/** El hueco de la página donde se ve la vista previa, en píxeles de la página (como getBoundingClientRect). */
+export interface HuecoCamara {
+  x: number;
+  y: number;
+  ancho: number;
+  alto: number;
+}
 
 export interface Nativo {
   lectorChip: LectorChip;
   camaraCan: CamaraCan;
   vibrador: Vibrador;
+  voz: Voz;
   canGuardado(): string | null;
   guardarCan(can: string): void;
+  /** Coloca la vista previa de la cámara del CAN en ese hueco de la página (null la oculta). */
+  colocarVistaCamara(hueco: HuecoCamara | null, anchoVentana: number): void;
+  /** ¿Está encendido TalkBack? */
+  lectorDePantalla(): boolean;
+  /** Avisa cuando se enciende o se apaga TalkBack con la app abierta. */
+  alCambiarLectorDePantalla(fn: (activo: boolean) => void): void;
 }
 
 interface Pendiente {
@@ -60,11 +97,13 @@ export function conectarPuenteNativo(ventana: Window = window): Nativo | null {
   };
 
   let camara: { alVer(lineas: LineaTexto[]): void; alFallar(motivo: FalloCamara): void } | null = null;
+  const alCambiarLector = new Set<(activo: boolean) => void>();
 
   function recibir(json: string) {
     const evento = JSON.parse(json) as EventoNativo;
     if (evento.tipo === 'textoCamara') return camara?.alVer(evento.lineas);
     if (evento.tipo === 'camaraFallida') return camara?.alFallar(evento.motivo);
+    if (evento.tipo === 'lectorDePantalla') return alCambiarLector.forEach((fn) => fn(evento.activo));
     if (!pendiente) return;
     if (evento.tipo === 'chipDetectado') {
       pendiente.avisos.chipDetectado();
@@ -122,7 +161,16 @@ export function conectarPuenteNativo(ventana: Window = window): Nativo | null {
         puente.vibrar(JSON.stringify(patron));
       },
     },
+    voz: {
+      decir: (texto, modo) => puente.hablar(texto, modo === 'interrumpir'),
+      callar: () => puente.callar(),
+    },
     canGuardado: () => puente.canGuardado() || null,
     guardarCan: (can) => puente.guardarCan(can),
+    colocarVistaCamara(hueco, anchoVentana) {
+      puente.colocarVistaCamara(hueco ? JSON.stringify({ ...hueco, anchoVentana }) : '');
+    },
+    lectorDePantalla: () => puente.lectorDePantalla(),
+    alCambiarLectorDePantalla: (fn) => void alCambiarLector.add(fn),
   };
 }

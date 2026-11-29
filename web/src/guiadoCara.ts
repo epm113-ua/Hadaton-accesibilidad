@@ -1,7 +1,7 @@
 // Guiado de la cara (ticket 03): con la posición de la cara en cada fotograma, dice a la persona cómo mover el móvil,
 // vibra según lo cerca que está de la posición buena y, cuando la mantiene, graba el vídeo sola.
 import { DURACION_VIDEO_MS, PATRONES, prioridadDe } from './logica';
-import type { Anunciador, PosicionCara, Senal, Vibrador, VideoAbierto } from './puertos';
+import type { Anunciador, PosicionCara, Ritmo, Senal, Vibrador, VideoAbierto } from './puertos';
 
 export interface OpcionesGuiado {
   /** La vídeo-identificación ya abierta. El guiado no la cierra: lo hace quien la abrió. */
@@ -15,6 +15,11 @@ export interface OpcionesGuiado {
    * pasa a «Hemos recibido tu identificación»), para que no se pisen dos avisos. Por defecto, true.
    */
   avisarAlTerminar?: boolean;
+  /**
+   * El pitido de guía de cada fotograma: más rápido cuanto más cerca de la posición buena, un tic por segundo mientras
+   * graba y apagado al terminar.
+   */
+  alRitmo?: (ritmo: Ritmo) => void;
 }
 
 export interface EventosGuiado {
@@ -60,6 +65,9 @@ const AVISOS: Record<Indicacion, string> = {
   alejar: 'Aleja un poco el móvil.',
   quieto: 'No te muevas.',
 };
+
+/** El pitido de guía de cada categoría. */
+const RITMO_DE: Record<Categoria, Ritmo> = { sinCara: 'buscando', fuera: 'lejos', casi: 'cerca', bien: 'centrado' };
 
 /** Vibración al entrar en cada categoría. Fuera de la posición, cada indicación lleva la de «atención». */
 const SENAL_DE: Record<Categoria, Senal | null> = { sinCara: 'buscando', fuera: null, casi: 'cerca', bien: 'quieto' };
@@ -161,6 +169,7 @@ export function guiarCara(opciones: OpcionesGuiado): Guiado {
     const categoria = categoriaDe(cara, indicacion);
     if (momento === 'grabando') ultimaCategoria = categoria;
     if (momento !== 'guiando') return;
+    opciones.alRitmo?.(RITMO_DE[categoria]);
 
     let vibrada = false;
     if (categoria !== ultimaCategoria) {
@@ -199,6 +208,7 @@ export function guiarCara(opciones: OpcionesGuiado): Guiado {
 
   function grabar() {
     momento = 'grabando';
+    opciones.alRitmo?.('reloj');
     decir(`Grabando. Son ${DURACION_VIDEO_MS / 1000} segundos.`, 'atencion');
     video.grabar(DURACION_VIDEO_MS).then(
       ({ referencia }) => {
@@ -221,6 +231,7 @@ export function guiarCara(opciones: OpcionesGuiado): Guiado {
   const dejarDeSeguir = video.seguirCara(alPosicion);
   function terminar() {
     momento = 'terminado';
+    opciones.alRitmo?.('apagado');
     dejarDeSeguir();
   }
 
