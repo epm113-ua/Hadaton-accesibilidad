@@ -1,5 +1,6 @@
 // Vídeo-identificación y reloj simulados para el guiado de la cara: el test decide qué cara «ve» la cámara y cuándo.
-import type { PosicionCara, VideoIdentificacion } from '../src/puertos';
+import type { OpcionesGuiado } from '../src/index';
+import type { PosicionCara } from '../src/puertos';
 import { esperar, piezasSimuladas } from './piezas';
 
 export function camaraSimulada() {
@@ -8,7 +9,7 @@ export function camaraSimulada() {
   const grabaciones: { duracionMs: number; terminar(referencia: string): Promise<void>; fallar(): Promise<void> }[] = [];
   let ahora = 0;
 
-  const video: VideoIdentificacion = {
+  const video: OpcionesGuiado['video'] = {
     seguirCara(fn) {
       alPosicion = fn;
       siguiendo = true;
@@ -45,7 +46,6 @@ export function camaraSimulada() {
   };
 }
 
-export const CENTRADA: PosicionCara = { x: 0.5, y: 0.5, ancho: 0.42 };
 
 export function montarGuiado() {
   const piezas = piezasSimuladas();

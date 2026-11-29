@@ -15,8 +15,10 @@ Entrega: lunes 30/11, a la 1 y poco más.
 | `CONTEXT.md` | Glosario del equipo. Usad estos términos en código, tickets y presentación. |
 | `docs/especificacion-identificacion.md` | Especificación de la identificación: historias de usuario, API, diseño idéntico al alta, pruebas y alcance. |
 | `docs/decisiones-del-diseno.md` | Registro de decisiones y hechos comprobados. |
+| `docs/ensayo-del-directo.md` | Cómo preparar el móvil, proyectarlo con scrcpy, grabar el clip de respaldo y ensayar el directo. |
 | `.scratch/hdn-id-accesible/issues/` | Los 13 tickets, numerados por dependencias, con responsable y criterios de aceptación. |
-| `web/` | HDN ID Accesible: el módulo web (API, lógica, pantallas), sus tests y la demo. |
+| `web/` | HDN ID Accesible: el módulo web (API, lógica, pantallas), sus tests y la demo (`web/src/demo/`, `web/demo/`). |
+| `android/` | La app de la demo: la misma web con la lectura real del chip, la cámara del CAN (ML Kit) y la vibración nativa. |
 | `prototipos/prototipo-estados-identificacion.html` | Prototipo anterior de la lógica de estados, con recorridos y señales hápticas. Su panel braille era del perfil sordociego, ya descartado; la lógica vigente está en `web/`. |
 | `scripts/` | Comprobación del prototipo (`node scripts/comprobar_prototipo.js prototipos/prototipo-estados-identificacion.html`) y capturas con Playwright. |
 
@@ -33,9 +35,9 @@ python3 -m http.server 8765 --bind 127.0.0.1   # solo en tu ordenador, nunca abi
 
 Abre http://localhost:8765/demo/ con el ancho de un móvil. Para verla en el móvil Android conectado por USB, sin exponerla a la wifi: `adb reverse tcp:8765 tcp:8765` y abre la misma dirección en el Chrome del móvil.
 
-La vídeo-identificación guiada (ticket 03) está aparte, en http://localhost:8765/demo/cara.html: usa la cámara frontal de verdad, detecta la cara en el propio móvil (MediaPipe, sin Internet) y graba 5 segundos que no salen del móvil.
+El recorrido completo (ticket 12) va de la réplica del paso 3/6 a «Hemos recibido tu identificación»: CAN escrito o leído con la cámara, lectura del chip, datos y vídeo guiado. El vídeo usa la cámara frontal de verdad (el navegador pide permiso), detecta la cara en el propio móvil (MediaPipe, sin Internet) y graba 5 segundos que no salen del móvil. La vídeo-identificación guiada también está sola en http://localhost:8765/demo/cara.html.
 
-En el navegador, la demo usa un chip y un vídeo simulados (datos de ejemplo de «Lucía Martín Pérez»). Dentro de la app Android (`android/`), el mismo recorrido lee el chip de verdad. Con TalkBack activado se oyen los avisos, y en Chrome para Android vibra; en pantalla aparece también el nombre de cada vibración.
+En el navegador, el chip y la cámara del CAN son simulados (datos de ejemplo de «Lucía Martín Pérez», CAN 123456). Dentro de la app Android (`android/`), el mismo recorrido lee el chip de verdad y el CAN con ML Kit. Con TalkBack activado se oyen los avisos, y en Chrome para Android vibra; en pantalla aparece también cada vibración, con su nombre y su ritmo.
 
 Para ensayar los avisos en el navegador, añade a la dirección:
 
@@ -44,6 +46,11 @@ Para ensayar los avisos en el navegador, añade a la dirección:
 - `?firma=no`: el chip se lee sin la firma comprobada («DNI leído»);
 - `?vibracion=completa`: al detectar el chip vibra «quieto» 1,2 s en vez de un toque corto.
 - `?paso2=distinto` o `?paso2=no`: el paso 2 simulado tiene otro segundo apellido («No coincide con lo que escribiste: Segundo apellido.») o no se pasa (no se compara).
+- `?video=simulado`: el vídeo no usa la cámara; una cara simulada acaba bien colocada.
+- `?directo`: el directo (ver `docs/ensayo-del-directo.md`). Usa el CAN guardado en el móvil (en el navegador, 123456), así que «Empezar» va directo a «Acerca tu DNI al móvil», y tapa el número del DNI y las fechas en «¿Son correctos tus datos?».
+- `?tapar`: solo tapa esos datos, para grabar el vídeo con un DNI de verdad.
+
+La lógica de la página está en `web/src/demo/recorrido.ts`, con sus tests en `web/test/demo.test.ts`.
 
 El botón flotante de ayuda pide la Ayuda humana sin perder la pantalla (en el prototipo no se llama a nadie). Si la app se va a segundo plano, el recorrido se pausa y, al volver, sigue donde estaba con un recordatorio.
 

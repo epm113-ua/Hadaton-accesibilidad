@@ -8,7 +8,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "build": "esbuild src/index.ts --bundle --format=esm --target=es2020 --outfile=dist/hdn-id.js && esbuild src/simulados.ts --bundle --format=esm --target=es2020 --outfile=dist/simulados.js && node scripts/copiar-mediapipe.mjs"
+    "build": "esbuild src/index.ts --bundle --format=esm --target=es2020 --outfile=dist/hdn-id.js && esbuild src/demo/index.ts --bundle --format=esm --target=es2020 --outfile=dist/demo.js && node scripts/copiar-mediapipe.mjs"
   },
   "devDependencies": {
     "@mediapipe/face_detection": "^0.4.1646425229",

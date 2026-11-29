@@ -1,7 +1,6 @@
 // HDN ID Accesible: API pública de la Contratación asistida.
 import {
   aplicar,
-  DURACION_VIDEO_MS,
   inicial,
   leyendoChip,
   necesitaNfc,
@@ -17,8 +16,9 @@ import {
   type Estado,
 } from './logica';
 import { capturarCan } from './guiaCan';
-import { borradorCan, mostrarEnLinea, pantallaDe, pintar, refrescar, type Pantalla } from './pantallas';
-import type { DniLeido, Puertos } from './puertos';
+import { guiarCara } from './guiadoCara';
+import { borradorCan, mostrarEnLinea, ofrecerAyudaHumana, pantallaDe, pintar, refrescar, type Pantalla } from './pantallas';
+import type { Anunciador, AperturaVideo, DniLeido, Puertos, VideoAbierto } from './puertos';
 
 export type * from './puertos';
 export { anunciadorWeb, vibradorWeb } from './web';
@@ -26,7 +26,7 @@ export { conectarPuenteNativo, type EventoNativo, type Nativo, type PuenteNativo
 export { canCompleto, PATRONES, prioridadDe, textoDniLeido, type CampoPaso2, type Coincidencias, type DatosPaso2 } from './logica';
 export type { Pantalla } from './pantallas';
 export { guiarCara, type EventosGuiado, type Guiado, type OpcionesGuiado } from './guiadoCara';
-export { abrirCamaraFrontal, type CamaraFrontalWeb, type OpcionesCamaraWeb } from './camaraFrontal';
+export { abrirCamaraFrontal, videoIdentificacionWeb, type OpcionesCamaraWeb } from './camaraFrontal';
 
 export interface Configuracion {
   puertos: Puertos;
@@ -38,6 +38,13 @@ export interface Configuracion {
   vibracionDuranteLectura?: 'toques' | 'completa';
   /** Lo que la persona escribió en el paso 2 del alta, para compararlo con el chip. Sin él, no se compara. */
   datosPaso2?: DatosPaso2;
+  /**
+   * Solo para el directo de la demo: el CAN ya guardado en el móvil. Con él, «Empezar» va directo a «Acerca tu DNI al
+   * móvil». Si el chip no lo acepta, se pide escribirlo. Guardar el CAN no forma parte del producto.
+   */
+  canGuardado?: string;
+  /** Solo para proyectar la demo: en «¿Son correctos tus datos?» no se ven ni se leen el número del DNI ni las fechas. */
+  taparDatos?: boolean;
 }
 
 /**
@@ -86,7 +93,7 @@ export function arrancar(contenedor: HTMLElement, config: Configuracion): Sesion
     ayudaHumana: new Set(),
     rechazo: new Set(),
   };
-  let estado: Estado = inicial(config.datosPaso2 ?? null);
+  let estado: Estado = inicial(config.datosPaso2 ?? null, config.canGuardado ?? null);
   let cancelada = false;
 
   function emitir<T extends keyof Eventos>(tipo: T, evento: Eventos[T]) {
@@ -94,7 +101,7 @@ export function arrancar(contenedor: HTMLElement, config: Configuracion): Sesion
   }
 
   function presentar(cambiaPantalla: boolean) {
-    if (cambiaPantalla) pintar(contenedor, estado, despachar).focus();
+    if (cambiaPantalla) pintar(contenedor, estado, despachar, { taparDatos: config.taparDatos }).focus();
     else refrescar(contenedor, estado);
     if (estado.aviso) puertos.anunciador.anunciar(estado.aviso, prioridadDe(estado.senal));
     const senal = senalVibrada(estado, vibracionDuranteLectura);
@@ -120,6 +127,9 @@ export function arrancar(contenedor: HTMLElement, config: Configuracion): Sesion
     // La cámara del CAN se abre al pulsar «Abrir la cámara» y se cierra al salir de ese paso, sea como sea.
     if (estado.paso === 'leeCan' && antes.paso !== 'leeCan') abrirCamaraCan();
     else if (antes.paso === 'leeCan' && estado.paso !== 'leeCan') cerrarLaCamaraCan();
+    // Igual con la cámara frontal: se abre al pulsar «Empezar el vídeo» y se cierra al salir del vídeo.
+    if (estado.paso === 'haceVideo' && antes.paso !== 'haceVideo') abrirVideo();
+    else if (antes.paso === 'haceVideo' && estado.paso !== 'haceVideo') cerrarVideo();
     if (estado.paso === 'ayudaHumana' && antes.paso !== 'ayudaHumana') emitir('ayudaHumana', { desde: pantallaDe(estado.vuelta!) });
     if (quedaAyuda(estado)) ayudarSiNoAvanza();
     // Los ajustes se abren después de decir qué hacer en ellos.
@@ -128,7 +138,6 @@ export function arrancar(contenedor: HTMLElement, config: Configuracion): Sesion
     // cuando acaba la vibración de error, para no vibrar con el DNI ya apoyado.
     if (estado.paso === 'buscaChip' && accion.tipo === 'lecturaFallida') buscarOtraVez();
     else if (estado.paso === 'buscaChip' && antes.paso !== 'buscaChip') leerChip(estado.can!);
-    if (estado.paso === 'grabando' && antes.paso !== 'grabando') grabarVideo();
   }
 
   /** Si en un rato no pasa nada (el estado sigue igual), se da el siguiente nivel de ayuda. */
@@ -191,12 +200,55 @@ export function arrancar(contenedor: HTMLElement, config: Configuracion): Sesion
     puertos.lectorChip.cancelar();
   }
 
-  function grabarVideo() {
-    // El vídeo no se puede parar: si se interrumpe (Ayuda humana, pausa) y luego se graba otro, el primero no cuenta.
-    const grabacion = estado;
-    puertos.videoIdentificacion.grabar(DURACION_VIDEO_MS).then(({ referencia }) => {
-      if (estado === grabacion) despachar({ tipo: 'videoGrabado', referencia });
+  /** Lo que dice el guiado de la cara también se ve en la línea de estado. */
+  const anunciadorVisible: Anunciador = {
+    anunciar(texto, prioridad) {
+      mostrarEnLinea(contenedor, texto);
+      puertos.anunciador.anunciar(texto, prioridad);
+    },
+  };
+
+  /** Número de la apertura de la cámara frontal en curso: una que termine de abrirse cuando ya no toca se cierra. */
+  let videoEnCurso = 0;
+  let cerrarVideoAbierto: (() => void) | null = null;
+
+  function abrirVideo() {
+    const este = ++videoEnCurso;
+    // Una apertura que falla con una excepción se trata como un error de la cámara: la persona puede volver a intentarlo.
+    const sinAbrir = (error: unknown): AperturaVideo => {
+      console.error('No se ha podido abrir la vídeo-identificación.', error);
+      return { ok: false, motivo: 'error' };
+    };
+    puertos.videoIdentificacion.abrir().catch(sinAbrir).then((apertura) => {
+      if (este !== videoEnCurso) {
+        if (apertura.ok) apertura.video.cerrar();
+        return;
+      }
+      if (!apertura.ok) {
+        despachar({ tipo: 'camaraVideoFallida', motivo: apertura.motivo });
+        return;
+      }
+      guiarElVideo(apertura.video);
     });
+  }
+
+  /** El guiado de la cara (ticket 03): dice cómo mover el móvil y graba solo con la cara bien colocada. */
+  function guiarElVideo(video: VideoAbierto) {
+    const guiado = guiarCara({ video, anunciador: anunciadorVisible, vibrador: puertos.vibrador, avisarAlTerminar: false });
+    cerrarVideoAbierto = () => {
+      guiado.cancelar();
+      video.cerrar();
+    };
+    guiado.escuchar('resultado', ({ referencia }) => despachar({ tipo: 'videoGrabado', referencia }));
+    // Tras dos niveles de ayuda sin avanzar, el guiado ofrece una persona: el botón también está en la pantalla.
+    guiado.escuchar('ayudaHumana', () => ofrecerAyudaHumana(contenedor, () => despachar({ tipo: 'pedirAyudaHumana' })));
+  }
+
+  /** Al salir del vídeo (terminado, Ayuda humana, pausa…) se deja de guiar y se apaga la cámara. */
+  function cerrarVideo() {
+    videoEnCurso++;
+    cerrarVideoAbierto?.();
+    cerrarVideoAbierto = null;
   }
 
   /** Al irse, el CAN a medio escribir se guarda para encontrarlo igual al volver. */
@@ -217,6 +269,7 @@ export function arrancar(contenedor: HTMLElement, config: Configuracion): Sesion
       cancelada = true;
       if (leyendoChip(estado.paso)) pararLectura();
       cerrarLaCamaraCan();
+      cerrarVideo();
       contenedor.replaceChildren();
     },
   };

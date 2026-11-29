@@ -88,8 +88,10 @@ body { margin: 0; font-family: var(--fuente); color: var(--negro); background: v
 .alta-ayuda svg { width: 30px; height: 30px; }
 
 /* Indicador visible de vibración (para la demo y el vídeo) */
-.demo-vibracion { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); background: #222; color: #fff; padding: 6px 12px; border-radius: 16px; font-size: 0.85rem; opacity: 0; transition: opacity 0.2s; pointer-events: none; }
+.demo-vibracion { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); background: #222; color: #fff; padding: 6px 12px; border-radius: 16px; font-size: 0.85rem; opacity: 0; transition: opacity 0.2s, background 0.05s, transform 0.05s; pointer-events: none; }
 .demo-vibracion--activa { opacity: 0.92; }
+/* Cada tramo que vibra se resalta y cada pausa se apaga: en la proyección se ve el ritmo de la señal. */
+.demo-vibracion--pulso { background: #006dff; transform: translateX(-50%) scale(1.12); }
 
 .hdn-oculto { position: absolute !important; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 

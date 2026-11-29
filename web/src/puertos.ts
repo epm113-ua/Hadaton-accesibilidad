@@ -95,14 +95,26 @@ export interface PosicionCara {
 }
 
 /**
- * Vídeo-identificación del proveedor (prueba de vida), con el contrato de la especificación: abrir, informar de la
- * posición de la cara y grabar. Se abre al crearla (en la demo, abrirCamaraFrontal; en producción, el proveedor).
+ * La vídeo-identificación ya abierta: informa de la posición de la cara y graba.
  * Las imágenes no salen del móvil hasta que el alta entrega la referencia al proveedor.
  */
-export interface VideoIdentificacion {
+export interface VideoAbierto {
   /** Llama a alPosicion con cada fotograma analizado (null si no hay cara). Devuelve cómo dejar de seguirla. */
   seguirCara(alPosicion: (cara: PosicionCara | null) => void): () => void;
   grabar(duracionMs: number): Promise<{ referencia: string }>;
+  /** Apaga la cámara. */
+  cerrar(): void;
+}
+
+export type AperturaVideo = { ok: true; video: VideoAbierto } | { ok: false; motivo: FalloCamara };
+
+/**
+ * Vídeo-identificación del proveedor (prueba de vida), con el contrato de la especificación: abrir, informar de la
+ * posición de la cara y grabar. El módulo la abre al pulsar «Empezar el vídeo» y la cierra al salir del vídeo
+ * (en la demo, la cámara frontal con detección de caras; en producción, el proveedor).
+ */
+export interface VideoIdentificacion {
+  abrir(): Promise<AperturaVideo>;
 }
 
 export interface Puertos {
