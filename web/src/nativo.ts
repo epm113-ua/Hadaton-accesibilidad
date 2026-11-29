@@ -3,6 +3,7 @@
 import { datosDesdeDg1 } from './mrz';
 import { motivoPorNfc } from './logica';
 import type {
+  AperturaVideo,
   AvisosLectura,
   CamaraCan,
   EstadoNfc,
@@ -11,7 +12,10 @@ import type {
   LectorChip,
   LineaTexto,
   MotivoSinLectura,
+  PosicionCara,
   Vibrador,
+  VideoAbierto,
+  VideoIdentificacion,
   Voz,
 } from './puertos';
 
@@ -38,8 +42,17 @@ export interface PuenteNativo {
   /** La voz de Android. Con «interrumpir», corta lo que estuviera diciendo. */
   hablar(texto: string, interrumpir: boolean): void;
   callar(): void;
-  /** ¿Está encendido TalkBack (la exploración táctil)? */
+  /** ¿Está encendido el lector de pantalla (TalkBack en Android, VoiceOver en iPhone)? */
   lectorDePantalla(): boolean;
+  /**
+   * Solo en iPhone: la vídeo-identificación con la cámara frontal nativa (detección de caras de Vision). Responde con
+   * «camaraFrontalAbierta» o «camaraFrontalFallida»; después, «cara» con cada fotograma analizado. En Android no
+   * existe: la cámara frontal la usa la propia web.
+   */
+  abrirCamaraFrontal?(): void;
+  cerrarCamaraFrontal?(): void;
+  /** Graba el vídeo durante esos milisegundos; responde con «videoGrabado» o «videoFallido». */
+  grabarVideo?(duracionMs: number): void;
 }
 
 /**
@@ -54,7 +67,16 @@ export type EventoNativo =
   | { tipo: 'lectura'; ok: false; motivo: MotivoSinLectura; detalle?: string }
   | { tipo: 'textoCamara'; lineas: LineaTexto[] }
   | { tipo: 'camaraFallida'; motivo: FalloCamara }
-  | { tipo: 'lectorDePantalla'; activo: boolean };
+  | { tipo: 'lectorDePantalla'; activo: boolean }
+  | { tipo: 'camaraFrontalAbierta' }
+  | { tipo: 'camaraFrontalFallida'; motivo: FalloCamara }
+  | { tipo: 'cara'; cara: PosicionCara | null }
+  | { tipo: 'videoGrabado'; referencia: string }
+  | { tipo: 'videoFallido' };
+
+type EventoCamaraFrontal = Extract<EventoNativo, { tipo: 'camaraFrontalAbierta' | 'camaraFrontalFallida' | 'cara' | 'videoGrabado' | 'videoFallido' }>;
+const DE_LA_CAMARA_FRONTAL: ReadonlySet<string> = new Set(['camaraFrontalAbierta', 'camaraFrontalFallida', 'cara', 'videoGrabado', 'videoFallido']);
+const esDeLaCamaraFrontal = (evento: EventoNativo): evento is EventoCamaraFrontal => DE_LA_CAMARA_FRONTAL.has(evento.tipo);
 
 /** El hueco de la página donde se ve la vista previa, en píxeles de la página (como getBoundingClientRect). */
 export interface HuecoCamara {
@@ -77,6 +99,8 @@ export interface Nativo {
   lectorDePantalla(): boolean;
   /** Avisa cuando se enciende o se apaga TalkBack con la app abierta. */
   alCambiarLectorDePantalla(fn: (activo: boolean) => void): void;
+  /** La vídeo-identificación nativa (en iPhone); null si la app no la tiene y la hace la web (en Android). */
+  videoIdentificacion: VideoIdentificacion | null;
 }
 
 interface Pendiente {
@@ -99,11 +123,66 @@ export function conectarPuenteNativo(ventana: Window = window): Nativo | null {
   let camara: { alVer(lineas: LineaTexto[]): void; alFallar(motivo: FalloCamara): void } | null = null;
   const alCambiarLector = new Set<(activo: boolean) => void>();
 
+  /** La cámara frontal nativa en curso: cómo termina su apertura, a quién se le dice dónde está la cara y la grabación. */
+  let frontal: {
+    alAbrir(apertura: AperturaVideo): void;
+    alCara: ((cara: PosicionCara | null) => void) | null;
+    grabacion: { resolver(r: { referencia: string }): void; fallar(e: Error): void } | null;
+  } | null = null;
+
+  const videoAbierto = (): VideoAbierto => {
+    return {
+      seguirCara(fn) {
+        if (frontal) frontal.alCara = fn;
+        return () => {
+          if (frontal?.alCara === fn) frontal.alCara = null;
+        };
+      },
+      grabar(duracionMs) {
+        return new Promise((resolver, fallar) => {
+          if (!frontal) return fallar(new Error('La cámara frontal está cerrada.'));
+          frontal.grabacion = { resolver, fallar };
+          puente.grabarVideo!(duracionMs);
+        });
+      },
+      cerrar() {
+        frontal?.grabacion?.fallar(new Error('Se ha cerrado la cámara.'));
+        frontal = null;
+        puente.cerrarCamaraFrontal!();
+      },
+    };
+  };
+
+  const recibirDeLaCamaraFrontal = (evento: EventoCamaraFrontal) => {
+    const actual = frontal;
+    switch (evento.tipo) {
+      case 'camaraFrontalAbierta':
+        actual?.alAbrir({ ok: true, video: videoAbierto() });
+        break;
+      case 'camaraFrontalFallida':
+        frontal = null;
+        actual?.alAbrir({ ok: false, motivo: evento.motivo });
+        break;
+      case 'cara':
+        actual?.alCara?.(evento.cara);
+        break;
+      case 'videoGrabado':
+        actual?.grabacion?.resolver({ referencia: evento.referencia });
+        if (actual) actual.grabacion = null;
+        break;
+      case 'videoFallido':
+        actual?.grabacion?.fallar(new Error('No se ha podido grabar el vídeo.'));
+        if (actual) actual.grabacion = null;
+        break;
+    }
+  };
+
   function recibir(json: string) {
     const evento = JSON.parse(json) as EventoNativo;
     if (evento.tipo === 'textoCamara') return camara?.alVer(evento.lineas);
     if (evento.tipo === 'camaraFallida') return camara?.alFallar(evento.motivo);
     if (evento.tipo === 'lectorDePantalla') return alCambiarLector.forEach((fn) => fn(evento.activo));
+    if (esDeLaCamaraFrontal(evento)) return recibirDeLaCamaraFrontal(evento);
     if (!pendiente) return;
     if (evento.tipo === 'chipDetectado') {
       pendiente.avisos.chipDetectado();
@@ -172,5 +251,15 @@ export function conectarPuenteNativo(ventana: Window = window): Nativo | null {
     },
     lectorDePantalla: () => puente.lectorDePantalla(),
     alCambiarLectorDePantalla: (fn) => void alCambiarLector.add(fn),
+    videoIdentificacion: puente.abrirCamaraFrontal
+      ? {
+          abrir: () =>
+            new Promise<AperturaVideo>((alAbrir) => {
+              // Una apertura nueva sustituye a la que no hubiera terminado: esa ya no recibe nada.
+              frontal = { alAbrir, alCara: null, grabacion: null };
+              puente.abrirCamaraFrontal!();
+            }),
+        }
+      : null,
   };
 }

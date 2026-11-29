@@ -129,8 +129,9 @@ body { margin: 0; font-family: var(--fuente); color: var(--negro); background: v
 .hdn-camara-abierta #paso > .hdn-estado { margin: 0 0 6px; color: var(--negro); font-size: 1.15rem; font-weight: 700; text-align: center; }
 .hdn-camara-abierta #paso > .hdn-boton, .hdn-camara-abierta #paso > .hdn-boton + .hdn-boton { margin-top: 10px; }
 .hdn-camara-abierta #paso > .demo-camara { flex: 1 1 auto; min-height: 140px; width: 100%; max-width: none; margin: 4px 0; object-fit: contain; }
-/* La cámara del CAN la pinta la app encima de este hueco; en el navegador (cámara simulada) se ve el hueco. */
-.demo-camara--can { position: relative; background: #111; transform: none; }
+/* Las cámaras nativas (el CAN; en iPhone, también el vídeo) las pinta la app encima de este hueco; en el navegador
+   (cámara simulada) se ve el hueco. */
+.demo-camara--nativa { position: relative; background: #111; transform: none; }
 /* La vibración visible, debajo de los botones (sin taparlos), con la cámara abierta. */
 .hdn-camara-abierta .demo-vibracion { bottom: 34px; }
 .demo-camara--simulada::after { content: 'Cámara simulada'; position: absolute; inset: 0; display: grid; place-items: center; color: #bbb; font-size: 0.95rem; }
