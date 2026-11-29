@@ -26,27 +26,29 @@ export interface OpcionesLectorSimulado {
 
 /** El chip «aparece» al cabo de un momento y se lee unos segundos después. */
 export function lectorChipSimulado(opciones: OpcionesLectorSimulado = {}): LectorChip {
-  let cancelado = false;
+  // Cada lectura tiene su número: cancelar (o empezar otra) deja sin efecto la anterior.
+  let lecturaActual = 0;
   let nfc: EstadoNfc = opciones.nfc ?? 'activado';
   const fallos = [...(opciones.fallos ?? [])];
   return {
     async leer(_can, avisos) {
-      cancelado = false;
+      const esta = ++lecturaActual;
+      const parada = () => esta !== lecturaActual;
       if (nfc !== 'activado') return { ok: false, motivo: motivoPorNfc(nfc) };
       await pausa(2000);
-      if (cancelado) return { ok: false, motivo: 'cancelada' };
+      if (parada()) return { ok: false, motivo: 'cancelada' };
       avisos.chipDetectado();
       await pausa(800);
-      if (cancelado) return { ok: false, motivo: 'cancelada' };
+      if (parada()) return { ok: false, motivo: 'cancelada' };
       avisos.leyendo?.();
       await pausa(1700);
-      if (cancelado) return { ok: false, motivo: 'cancelada' };
+      if (parada()) return { ok: false, motivo: 'cancelada' };
       const fallo = fallos.shift();
       if (fallo) return { ok: false, motivo: fallo };
       return { ok: true, datos: opciones.datos ?? DATOS_DE_EJEMPLO, firmaComprobada: opciones.firmaComprobada ?? true };
     },
     cancelar() {
-      cancelado = true;
+      lecturaActual++;
     },
     estadoNfc: () => nfc,
     abrirAjustesNfc() {

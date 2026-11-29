@@ -30,6 +30,9 @@
     <p class="alta-progreso__paso"><span class="hdn-oculto">Paso 3 de 6. </span>3. Identifícate</p>
   </div>
 
+  <!-- En el prototipo no se llama a nadie: se dice y se ve (no flota, para no tapar nada). -->
+  <p class="demo-aviso" id="aviso-prototipo" hidden>Prototipo HDN: aquí el banco conectaría con una persona. No se llama a nadie.</p>
+
   <main id="paso" class="alta-contenido">
     <h1 class="hdn-titulo" tabindex="-1">Queremos asegurarnos que eres tú</h1>
     <p class="hdn-texto">Verificaremos tu identidad para evitar suplantaciones.</p>
@@ -47,7 +50,7 @@
     <button class="hdn-boton" type="button" id="verificar" aria-disabled="true">Verificar identidad</button>
   </main>
 
-  <button class="alta-ayuda" type="button" aria-label="Hablar con una persona">
+  <button class="alta-ayuda" type="button" id="ayuda" aria-label="Hablar con una persona">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
       <path d="M4.5 14v-2a7.5 7.5 0 0 1 15 0v2"/><rect x="3.5" y="13" width="4" height="6.5" rx="1.5"/><rect x="16.5" y="13" width="4" height="6.5" rx="1.5"/>
     </svg>
@@ -71,6 +74,8 @@
     //   ?fallos=dniSeparado,error  fallos del chip simulado, en orden (también canIncorrecto)
     //   ?nfc=apagado | ?nfc=sinNfc  NFC del chip simulado
     //   ?firma=no  el chip simulado se lee sin la firma comprobada («DNI leído»)
+    //   ?paso2=distinto  el paso 2 simulado tiene otro segundo apellido («No coincide con lo que escribiste…»)
+    //   ?paso2=no  sin datos del paso 2 (no se compara)
     const parametros = new URLSearchParams(location.search);
     // Solo se aceptan valores conocidos: uno mal escrito se ignora (y se avisa en la consola).
     const FALLOS = ['canIncorrecto', 'dniSeparado', 'error', 'nfcApagado', 'sinNfc'];
@@ -84,6 +89,13 @@
       nfc: ESTADOS_NFC.includes(nfc) ? nfc : 'activado',
       firmaComprobada: parametros.get('firma') !== 'no',
     });
+
+    // Lo que la persona escribió en el paso 2. Con el chip simulado, los mismos datos de ejemplo. En la app, con un DNI
+    // de verdad, no se pasan: los datos de ejemplo no coincidirían (ver el ticket 12).
+    const PASO2_DE_EJEMPLO = { nombre: 'Lucía', primerApellido: 'Martín', segundoApellido: 'Pérez', fechaNacimiento: '1990-03-14', nacionalidad: 'ESP' };
+    const datosPaso2 = nativo || parametros.get('paso2') === 'no'
+      ? undefined
+      : { ...PASO2_DE_EJEMPLO, ...(parametros.get('paso2') === 'distinto' ? { segundoApellido: 'Gómez' } : {}) };
 
     document.getElementById('leer').addEventListener('click', () => {
       leida = true;
@@ -107,12 +119,33 @@
       },
     };
 
+    let sesion = null;
+
+    // El botón flotante del alta: dentro de la identificación, pide Ayuda humana sin perder la pantalla.
+    document.getElementById('ayuda').addEventListener('click', () => {
+      if (sesion) sesion.pedirAyudaHumana();
+      else anunciador.anunciar('Prototipo HDN: aquí el banco conectaría con una persona. No se llama a nadie.', 'normal');
+    });
+
+    // Si la app se va a segundo plano (una llamada, los ajustes del NFC…), se pausa; al volver, se sigue donde estaba.
+    let pausadaAlOcultar = false;
+    document.addEventListener('visibilitychange', () => {
+      if (!sesion) return;
+      if (document.hidden) {
+        pausadaAlOcultar = true;
+        sesion.pausar();
+      } else if (pausadaAlOcultar) {
+        pausadaAlOcultar = false;
+        sesion.retomar();
+      }
+    });
+
     verificar.addEventListener('click', () => {
       if (!leida) {
         anunciador.anunciar('Antes, lee la documentación de datos biométricos.', 'urgente');
         return;
       }
-      const sesion = arrancar(paso, {
+      sesion = arrancar(paso, {
         puertos: {
           lectorChip,
           camaraCan: camaraCanSimulada(),
@@ -121,10 +154,23 @@
           vibrador,
         },
         vibracionDuranteLectura: parametros.get('vibracion') === 'completa' ? 'completa' : 'toques',
+        datosPaso2,
+      });
+      sesion.escuchar('ayudaHumana', ({ desde }) => {
+        console.info('Ayuda humana pedida desde', desde);
+        const nota = document.getElementById('aviso-prototipo');
+        nota.hidden = false;
+        clearTimeout(nota._t);
+        // Se dice después del aviso del módulo, para no pisarlo.
+        nota._t = setTimeout(() => {
+          anunciador.anunciar(nota.textContent, 'normal');
+          nota._t = setTimeout(() => { nota.hidden = true; }, 8000);
+        }, 3000);
       });
       sesion.escuchar('resultado', (resultado) => {
         // Sin los datos del DNI: en la app son los de verdad.
         console.info('HDN ID Accesible ha terminado por la ruta:', resultado.ruta);
+        sesion = null;
         if (resultado.ruta === 'foto') {
           pintarConsejos(paso, anunciador).focus();
           return;

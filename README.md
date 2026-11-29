@@ -43,6 +43,9 @@ Para ensayar los avisos en el navegador, añade a la dirección:
 - `?nfc=apagado` o `?nfc=sinNfc`: el NFC simulado está apagado («Abrir ajustes» lo activa) o no existe;
 - `?firma=no`: el chip se lee sin la firma comprobada («DNI leído»);
 - `?vibracion=completa`: al detectar el chip vibra «quieto» 1,2 s en vez de un toque corto.
+- `?paso2=distinto` o `?paso2=no`: el paso 2 simulado tiene otro segundo apellido («No coincide con lo que escribiste: Segundo apellido.») o no se pasa (no se compara).
+
+El botón flotante de ayuda pide la Ayuda humana sin perder la pantalla (en el prototipo no se llama a nadie). Si la app se va a segundo plano, el recorrido se pausa y, al volver, sigue donde estaba con un recordatorio.
 
 ## Reparto
 

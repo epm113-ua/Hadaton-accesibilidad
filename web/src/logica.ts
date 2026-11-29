@@ -1,6 +1,6 @@
 // Lógica pura de la identificación (viene del prototipo de estados): no toca la página ni el dispositivo.
 // aplicar(estado, acción) devuelve el estado siguiente, con el aviso y la señal que percibe la persona.
-import type { DniLeido, EstadoNfc, MotivoSinLectura, Prioridad, Senal } from './puertos';
+import type { DatosChip, DniLeido, EstadoNfc, MotivoSinLectura, Prioridad, Senal } from './puertos';
 
 /** Duración del vídeo de la prueba de vida. */
 export const DURACION_VIDEO_MS = 5000;
@@ -42,7 +42,21 @@ export type Paso =
   | 'video'
   | 'grabando'
   | 'enviada'
+  | 'ayudaHumana'
+  | 'pausa'
   | 'terminada';
+
+/**
+ * Pasos a los que se puede volver tras la Ayuda humana o una pausa: desde la lectura del chip se vuelve a buscarlo,
+ * desde la grabación a empezar el vídeo, y desde «Activa el NFC» a donde iba la persona (y se mira otra vez el NFC).
+ */
+type PasoDeVuelta = Exclude<Paso, 'leeChip' | 'leeDatos' | 'grabando' | 'nfcApagado' | 'ayudaHumana' | 'pausa' | 'terminada'>;
+
+/** Lo que la persona escribió en el paso 2 del alta y se compara con el chip. Fechas en AAAA-MM-DD, nacionalidad en ISO (ESP). */
+export type CampoPaso2 = 'nombre' | 'primerApellido' | 'segundoApellido' | 'fechaNacimiento' | 'nacionalidad';
+export type DatosPaso2 = Pick<DatosChip, CampoPaso2>;
+/** Qué campos del chip coinciden con el paso 2. */
+export type Coincidencias = Record<CampoPaso2, boolean>;
 
 export type Accion =
   | { tipo: 'empezar' }
@@ -57,7 +71,13 @@ export type Accion =
   | { tipo: 'empezarVideo' }
   | { tipo: 'videoGrabado'; referencia: string }
   | { tipo: 'continuar' }
-  | { tipo: 'usarFoto' };
+  | { tipo: 'usarFoto' }
+  | { tipo: 'noSonMisDatos' }
+  | { tipo: 'ayudaEspera' }
+  | { tipo: 'pedirAyudaHumana'; borradorCan?: string }
+  | { tipo: 'volverDeAyudaHumana' }
+  | { tipo: 'pausar'; borradorCan?: string }
+  | { tipo: 'retomar' };
 
 export interface Estado {
   paso: Paso;
@@ -65,6 +85,10 @@ export interface Estado {
   ruta: Ruta;
   can: string | null;
   dni: DniLeido | null;
+  /** Lo que escribió la persona en el paso 2; null si el alta no lo pasa. */
+  paso2: DatosPaso2 | null;
+  /** El chip frente al paso 2; null si no hay chip leído o no hay datos del paso 2. */
+  coincidencias: Coincidencias | null;
   /** Lecturas fallidas por error o DNI separado; un CAN rechazado no cuenta. */
   fallosLectura: number;
   referenciaVideo: string | null;
@@ -73,17 +97,28 @@ export interface Estado {
   senal: Senal;
   /** Error de la pantalla actual, que además de anunciarse se ve (como los errores del alta); null si no hay. */
   error: string | null;
+  /** Niveles de ayuda ya dados en esta pantalla de espera (como mucho, los de AYUDA_BUSCANDO). */
+  nivelAyuda: number;
+  /** Paso al que se vuelve tras la Ayuda humana o la pausa; null fuera de ellas. */
+  vuelta: PasoDeVuelta | null;
+  /** CAN a medio escribir al irse a la Ayuda humana o a la pausa, para encontrarlo igual al volver. */
+  borradorCan: string | null;
   /** Motivo por el que se rechazó la última acción; null si se aplicó. */
   rechazo: string | null;
 }
 
-export function inicial(): Estado {
+export function inicial(paso2: DatosPaso2 | null = null): Estado {
   return {
     paso: 'inicio',
     ruta: 'chip',
     can: null,
     dni: null,
+    paso2,
+    coincidencias: null,
     fallosLectura: 0,
+    nivelAyuda: 0,
+    vuelta: null,
+    borradorCan: null,
     referenciaVideo: null,
     aviso: 'Primero tu DNI, luego un vídeo.',
     senal: 'atencion',
@@ -93,21 +128,32 @@ export function inicial(): Estado {
 }
 
 /** Acciones que tienen sentido en cada paso. Cualquier otra se rechaza sin cambiar nada. */
-const PERMITIDAS: Record<Paso, Accion['tipo'][]> = {
+const PROPIAS: Record<Paso, Accion['tipo'][]> = {
   inicio: ['empezar', 'usarFoto'],
   escribeCan: ['escribirCan'],
-  buscaChip: ['chipDetectado', 'lecturaCompleta', 'lecturaFallida', 'usarFoto'],
+  buscaChip: ['chipDetectado', 'lecturaCompleta', 'lecturaFallida', 'ayudaEspera', 'usarFoto'],
   leeChip: ['leyendoDatos', 'lecturaCompleta', 'lecturaFallida'],
   leeDatos: ['lecturaCompleta', 'lecturaFallida'],
   nfcApagado: ['abrirAjustesNfc', 'reintentarLectura'],
   sinLectura: ['usarFoto'],
   sinNfc: ['usarFoto'],
-  confirmaDatos: ['confirmarDatos'],
+  confirmaDatos: ['confirmarDatos', 'noSonMisDatos'],
   video: ['empezarVideo'],
   grabando: ['videoGrabado'],
   enviada: ['continuar'],
+  ayudaHumana: ['volverDeAyudaHumana', 'pedirAyudaHumana'],
+  pausa: ['retomar', 'pedirAyudaHumana'],
   terminada: [],
 };
+
+/** La Ayuda humana y la pausa se pueden pedir en cualquier momento antes de terminar. */
+const permitidas = (paso: Paso): Accion['tipo'][] =>
+  paso === 'ayudaHumana' || paso === 'pausa' || paso === 'terminada' ? PROPIAS[paso] : [...PROPIAS[paso], 'pedirAyudaHumana', 'pausar'];
+
+/** Acciones que guardan o recuperan el CAN a medio escribir; cualquier otra lo olvida. */
+const CONSERVAN_BORRADOR: ReadonlySet<Accion['tipo']> = new Set(['pedirAyudaHumana', 'pausar', 'volverDeAyudaHumana', 'retomar']);
+
+export const LO_HECHO_SE_GUARDA = 'Lo que has hecho se queda guardado.';
 
 function motivoDelRechazo(estado: Estado, accion: Accion): string {
   if (estado.paso === 'terminada') return 'La identificación ya ha terminado.';
@@ -115,14 +161,25 @@ function motivoDelRechazo(estado: Estado, accion: Accion): string {
     return 'No hay ninguna lectura del chip en marcha.';
   if (accion.tipo === 'empezarVideo' && estado.paso === 'grabando') return 'El vídeo ya se está grabando.';
   if (accion.tipo === 'videoGrabado') return 'No hay ningún vídeo grabándose.';
+  if (accion.tipo === 'retomar') return 'No hay nada en pausa.';
+  if (accion.tipo === 'pausar') return `No se puede pausar desde «${estado.paso}».`;
   return `La acción «${accion.tipo}» no encaja en el paso «${estado.paso}».`;
 }
 
 export function aplicar(anterior: Estado, accion: Accion): Estado {
-  if (!PERMITIDAS[anterior.paso].includes(accion.tipo)) {
+  if (!permitidas(anterior.paso).includes(accion.tipo)) {
     return { ...anterior, rechazo: motivoDelRechazo(anterior, accion) };
   }
-  const estado: Estado = { ...anterior, rechazo: null, error: null };
+  if (accion.tipo === 'ayudaEspera' && !quedaAyuda(anterior)) {
+    return { ...anterior, rechazo: 'Ya se ha dado toda la ayuda.' };
+  }
+  const borradorCan = CONSERVAN_BORRADOR.has(accion.tipo) ? anterior.borradorCan : null;
+  const siguiente = transicion({ ...anterior, rechazo: null, error: null, borradorCan }, accion);
+  // La ayuda progresiva empieza de cero en cada pantalla de espera.
+  return siguiente.paso === anterior.paso ? siguiente : { ...siguiente, nivelAyuda: 0 };
+}
+
+function transicion(estado: Estado, accion: Accion): Estado {
   switch (accion.tipo) {
     case 'empezar':
       return { ...estado, paso: 'escribeCan', aviso: 'Escribe los 6 dígitos del CAN.', senal: 'atencion' };
@@ -133,12 +190,51 @@ export function aplicar(anterior: Estado, accion: Accion): Estado {
       return { ...estado, paso: 'leeChip', aviso: 'Chip encontrado. No lo muevas.', senal: 'quieto' };
     case 'lecturaCompleta': {
       const { datos, firmaComprobada } = accion;
+      const coincidencias = estado.paso2 ? comparar(datos, estado.paso2) : null;
+      const nota = coincidencias ? textoNoCoincide(coincidencias) : null;
+      const leido = `${textoDniLeido(firmaComprobada)}: ${datos.nombre} ${datos.primerApellido}.`;
       return {
         ...estado,
         paso: 'confirmaDatos',
         dni: { datos, firmaComprobada },
-        aviso: `${textoDniLeido(firmaComprobada)}: ${datos.nombre} ${datos.primerApellido}.`,
-        senal: 'hecho',
+        coincidencias,
+        // Si algo no coincide con el paso 2, se avisa como un error del alta: se vibra «error» y es urgente.
+        aviso: nota ? `${leido} ${nota}` : leido,
+        senal: nota ? 'error' : 'hecho',
+      };
+    }
+    case 'noSonMisDatos':
+      // Cambiar de DNI borra el CAN y lo leído del anterior.
+      return {
+        ...estado,
+        paso: 'escribeCan',
+        can: null,
+        dni: null,
+        coincidencias: null,
+        fallosLectura: 0,
+        aviso: 'Coge el DNI correcto y escribe su CAN.',
+        senal: 'atencion',
+      };
+    case 'ayudaEspera':
+      return { ...estado, nivelAyuda: estado.nivelAyuda + 1, aviso: AYUDA_BUSCANDO[estado.nivelAyuda], senal: 'atencion' };
+    case 'pedirAyudaHumana':
+      return {
+        ...irseGuardando(estado, accion.borradorCan),
+        paso: 'ayudaHumana',
+        aviso: `Te pasamos con una persona. ${LO_HECHO_SE_GUARDA}`,
+        senal: 'atencion',
+      };
+    case 'pausar':
+      return { ...irseGuardando(estado, accion.borradorCan), paso: 'pausa', aviso: `Lo dejamos aquí. ${LO_HECHO_SE_GUARDA}`, senal: 'atencion' };
+    case 'volverDeAyudaHumana':
+    case 'retomar': {
+      const vuelta = estado.vuelta!;
+      return {
+        ...estado,
+        paso: vuelta,
+        vuelta: null,
+        aviso: `Seguimos donde lo dejaste: ${RECORDATORIO[vuelta]}`,
+        senal: vuelta === 'buscaChip' ? 'buscando' : 'atencion',
       };
     }
     case 'leyendoDatos':
@@ -223,7 +319,90 @@ function trasLecturaFallida(estado: Estado, motivo: MotivoSinLectura): Estado {
         motivo === 'dniSeparado'
           ? 'Se ha separado el DNI. Vuelve a apoyarlo detrás del móvil.'
           : 'No hemos podido leer el chip. Vuelve a apoyar el DNI detrás del móvil.';
-      return { ...estado, paso: 'buscaChip', fallosLectura, aviso, senal: 'error', error: aviso };
+      return { ...estado, paso: 'buscaChip', fallosLectura, nivelAyuda: 0, aviso, senal: 'error', error: aviso };
     }
   }
+}
+
+/**
+ * Al irse a la Ayuda humana o a la pausa se guarda a dónde volver y el CAN a medio escribir. Si ya se estaba en una
+ * de las dos (por ejemplo, se pide Ayuda humana durante la pausa), se conserva lo guardado.
+ */
+function irseGuardando(estado: Estado, borradorCan: string | undefined): Estado {
+  if (estado.paso === 'ayudaHumana' || estado.paso === 'pausa') return estado;
+  return { ...estado, vuelta: pasoDeVuelta(estado), borradorCan: borradorCan || null };
+}
+
+function pasoDeVuelta(estado: Estado): PasoDeVuelta {
+  const { paso } = estado;
+  if (leyendoChip(paso)) return 'buscaChip';
+  if (paso === 'grabando') return 'video';
+  if (paso === 'nfcApagado') return estado.can ? 'buscaChip' : 'escribeCan';
+  if (paso === 'ayudaHumana' || paso === 'pausa' || paso === 'terminada') throw new Error(`No se vuelve a «${paso}».`);
+  return paso;
+}
+
+/** Lo que se recuerda al volver a cada pantalla, tras «Seguimos donde lo dejaste: ». */
+const RECORDATORIO: Record<PasoDeVuelta, string> = {
+  inicio: 'vamos a leer el chip de tu DNI.',
+  escribeCan: 'escribe los 6 dígitos del CAN.',
+  buscaChip: 'apoya el DNI detrás del móvil.',
+  sinLectura: 'puedes hacer una foto del DNI.',
+  sinNfc: 'puedes hacer una foto del DNI.',
+  confirmaDatos: 'revisa tus datos.',
+  video: 'falta un breve vídeo.',
+  enviada: 'ya hemos recibido tu identificación.',
+};
+
+/** Sin encontrar el chip durante este tiempo, se da el siguiente nivel de ayuda. No hay ningún límite de tiempo. */
+export const SIN_AVANCE_MS = 15000;
+
+/** Ayuda progresiva de «Acerca tu DNI al móvil», en dos niveles. */
+export const AYUDA_BUSCANDO = [
+  'Prueba a apoyarlo en el centro de la parte de atrás, o cerca de la cámara. Muévelo despacio.',
+  'Si el móvil tiene una funda gruesa, quítala. También puedes hacer una foto del DNI o hablar con una persona.',
+] as const;
+
+/** ¿Queda algún nivel de ayuda por dar en este estado de espera? */
+export const quedaAyuda = (estado: Estado) => estado.paso === 'buscaChip' && estado.nivelAyuda < AYUDA_BUSCANDO.length;
+
+/** La última ayuda dada en esta pantalla de espera, para verla además de oírla; null si no se ha dado ninguna. */
+export const ayudaDada = (estado: Estado): string | null =>
+  estado.paso === 'buscaChip' && estado.nivelAyuda > 0 ? AYUDA_BUSCANDO[estado.nivelAyuda - 1] : null;
+
+/** Los campos que se comparan, en el orden en que se nombran, con su nombre en minúsculas. */
+const CAMPOS_PASO2: Record<CampoPaso2, string> = {
+  nombre: 'nombre',
+  primerApellido: 'primer apellido',
+  segundoApellido: 'segundo apellido',
+  fechaNacimiento: 'fecha de nacimiento',
+  nacionalidad: 'nacionalidad',
+};
+const campos = Object.keys(CAMPOS_PASO2) as CampoPaso2[];
+
+/** El chip trae los nombres en mayúsculas y sin tildes (como la MRZ): se comparan sin mayúsculas, tildes ni signos. */
+const normalizar = (texto: string) =>
+  texto
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, ' ')
+    .trim();
+
+export function comparar(chip: DatosChip, paso2: DatosPaso2): Coincidencias {
+  return Object.fromEntries(campos.map((campo) => [campo, normalizar(chip[campo]) === normalizar(paso2[campo])])) as Coincidencias;
+}
+
+/**
+ * «No coincide con lo que escribiste: Segundo apellido y fecha de nacimiento.» y qué hacer, como los errores del alta;
+ * null si todo coincide. Si el DNI es el de la persona, puede seguir: el resultado dice qué no coincidía.
+ */
+export function textoNoCoincide(coincidencias: Coincidencias): string | null {
+  const distintos = campos.filter((campo) => !coincidencias[campo]).map((campo) => CAMPOS_PASO2[campo]);
+  if (distintos.length === 0) return null;
+  const lista = distintos.length === 1 ? distintos[0] : `${distintos.slice(0, -1).join(', ')} y ${distintos[distintos.length - 1]}`;
+  return (
+    `No coincide con lo que escribiste: ${lista[0].toUpperCase()}${lista.slice(1)}. ` +
+    'Es necesario que lo revises: si este DNI no es el tuyo, pulsa «No son mis datos».'
+  );
 }

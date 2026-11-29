@@ -116,7 +116,7 @@ describe('Contratación asistida: identificación', () => {
 
     boton(contenedor, 'Continuar').click();
     expect(resultados).toEqual([
-      { ruta: 'chip', datos: LUCIA, firmaComprobada: true, referenciaVideo: 'video-001' },
+      { ruta: 'chip', datos: LUCIA, firmaComprobada: true, referenciaVideo: 'video-001', coincidencias: null },
     ]);
   });
 
