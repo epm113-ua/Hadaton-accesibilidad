@@ -18,7 +18,9 @@ import {
 import { capturarCan } from './guiaCan';
 import { guiarCara } from './guiadoCara';
 import { borradorCan, mostrarEnLinea, ofrecerAyudaHumana, pantallaDe, pintar, refrescar, type Pantalla } from './pantallas';
-import type { Anunciador, AperturaVideo, DniLeido, Puertos, VideoAbierto } from './puertos';
+import type { Anunciador, AperturaVideo, DniLeido, Puertos, Ritmo, Sonidos, Vibrador, VideoAbierto, Voz } from './puertos';
+import { describir } from './voz/describir';
+import { anunciadorDeVoz } from './voz/web';
 
 export type * from './puertos';
 export { anunciadorWeb, vibradorWeb } from './web';
@@ -27,6 +29,10 @@ export { canCompleto, PATRONES, prioridadDe, textoDniLeido, type CampoPaso2, typ
 export type { Pantalla } from './pantallas';
 export { guiarCara, type EventosGuiado, type Guiado, type OpcionesGuiado } from './guiadoCara';
 export { abrirCamaraFrontal, videoIdentificacionWeb, type OpcionesCamaraWeb } from './camaraFrontal';
+export { anunciadorDeVoz, sonidosWeb, vozWeb } from './voz/web';
+export { describir } from './voz/describir';
+export { guiaTactil, type GuiaTactil, type OpcionesGuiaTactil } from './voz/guiaTactil';
+export type { HuecoCamara } from './nativo';
 
 export interface Configuracion {
   puertos: Puertos;
@@ -45,6 +51,14 @@ export interface Configuracion {
   canGuardado?: string;
   /** Solo para proyectar la demo: en «¿Son correctos tus datos?» no se ven ni se leen el número del DNI ni las fechas. */
   taparDatos?: boolean;
+  /**
+   * La voz propia de la app. Con ella, todo lo que se dice (avisos, guía y cada pantalla nueva) lo dice la app al
+   * momento, en vez de esperar al lector de pantalla, y el foco no salta al título (TalkBack solo lee lo que se toca).
+   * El CAN se escribe con un teclado de números grande.
+   */
+  voz?: Voz;
+  /** Sonidos de la app: uno por cada aviso y un pitido que guía con su ritmo al buscar el chip, el CAN o la cara. */
+  sonidos?: Sonidos;
 }
 
 /**
@@ -82,12 +96,36 @@ function resultadoDe(estado: Estado): Resultado {
   return { ruta: 'chip', datos, firmaComprobada, referenciaVideo: estado.referenciaVideo!, coincidencias: estado.coincidencias };
 }
 
+/** El pitido de guía de cada paso; en las cámaras lo marca la guía, imagen a imagen. */
+function ritmoDelPaso(paso: Estado['paso']): Ritmo {
+  if (paso === 'buscaChip') return 'buscando';
+  // Con el DNI apoyado no se vibra (podría moverlo), pero sí suena: un tic por segundo mientras se lee.
+  if (paso === 'leeChip' || paso === 'leeDatos') return 'reloj';
+  return 'apagado';
+}
+
 /** Acciones que terminan una lectura del chip por sí mismas; con cualquier otra que la deje, hay que pararla. */
 const TERMINAN_LECTURA: ReadonlySet<Accion['tipo']> = new Set(['lecturaCompleta', 'lecturaFallida']);
 
 export function arrancar(contenedor: HTMLElement, config: Configuracion): Sesion {
-  const { puertos } = config;
+  const { puertos, voz, sonidos } = config;
   const vibracionDuranteLectura = config.vibracionDuranteLectura ?? 'toques';
+  // Con la voz propia, todo lo que se anuncia lo dice la app al momento.
+  const anunciador: Anunciador = voz ? anunciadorDeVoz(voz) : puertos.anunciador;
+  // En las guías de las cámaras, cada vibración suena también.
+  const vibradorConSonido: Vibrador = {
+    vibrar(patron, senal) {
+      puertos.vibrador.vibrar(patron, senal);
+      sonidos?.sonar(senal);
+    },
+  };
+  let ritmoActual: Ritmo = 'apagado';
+  const ritmo = (nuevo: Ritmo) => {
+    if (nuevo === ritmoActual) return;
+    ritmoActual = nuevo;
+    sonidos?.ritmo(nuevo);
+  };
+  const teclado = voz ? { decir: (texto: string) => voz.decir(texto, 'interrumpir') } : undefined;
   const oyentes: { [T in keyof Eventos]: Set<(e: Eventos[T]) => void> } = {
     resultado: new Set(),
     ayudaHumana: new Set(),
@@ -101,11 +139,23 @@ export function arrancar(contenedor: HTMLElement, config: Configuracion): Sesion
   }
 
   function presentar(cambiaPantalla: boolean) {
-    if (cambiaPantalla) pintar(contenedor, estado, despachar, { taparDatos: config.taparDatos }).focus();
-    else refrescar(contenedor, estado);
-    if (estado.aviso) puertos.anunciador.anunciar(estado.aviso, prioridadDe(estado.senal));
+    if (cambiaPantalla) {
+      const titulo = pintar(contenedor, estado, despachar, { taparDatos: config.taparDatos, teclado });
+      // Con la voz propia, el foco no salta al título: TalkBack lo leería a la vez que la voz.
+      if (voz) titulo.scrollIntoView?.({ block: 'nearest' });
+      else titulo.focus();
+    } else refrescar(contenedor, estado);
+    if (voz) decirConVoz(voz, cambiaPantalla);
+    else if (estado.aviso) anunciador.anunciar(estado.aviso, prioridadDe(estado.senal));
+    if (estado.aviso) sonidos?.sonar(estado.senal);
     const senal = senalVibrada(estado, vibracionDuranteLectura);
     if (senal) puertos.vibrador.vibrar(PATRONES[senal], senal);
+  }
+
+  /** Primero el aviso (lo que acaba de pasar) y, en una pantalla nueva, la pantalla entera: dónde está y qué puede hacer. */
+  function decirConVoz(voz: Voz, cambiaPantalla: boolean) {
+    if (estado.aviso) voz.decir(estado.aviso, 'interrumpir');
+    if (cambiaPantalla) voz.decir(describir(contenedor), estado.aviso ? 'cola' : 'interrumpir');
   }
 
   function despachar(accion: Accion) {
@@ -120,10 +170,14 @@ export function arrancar(contenedor: HTMLElement, config: Configuracion): Sesion
     // La foto, la Ayuda humana o la pausa paran la lectura en marcha (al volver, se vuelve a buscar el chip).
     if (leyendoChip(antes.paso) && !leyendoChip(estado.paso) && !TERMINAN_LECTURA.has(accion.tipo)) pararLectura();
     if (estado.paso === 'terminada') {
+      ritmo('apagado');
       emitir('resultado', resultadoDe(estado));
       return;
     }
     presentar(pantallaDe(estado.paso) !== pantallaDe(antes.paso));
+    // En las cámaras, el pitido lo lleva la guía (empieza callado hasta la primera imagen).
+    if (estado.paso !== 'leeCan' && estado.paso !== 'haceVideo') ritmo(ritmoDelPaso(estado.paso));
+    else if (antes.paso !== estado.paso) ritmo('apagado');
     // La cámara del CAN se abre al pulsar «Abrir la cámara» y se cierra al salir de ese paso, sea como sea.
     if (estado.paso === 'leeCan' && antes.paso !== 'leeCan') abrirCamaraCan();
     else if (antes.paso === 'leeCan' && estado.paso !== 'leeCan') cerrarLaCamaraCan();
@@ -162,9 +216,12 @@ export function arrancar(contenedor: HTMLElement, config: Configuracion): Sesion
   function abrirCamaraCan() {
     const cerrar = capturarCan({
       camara: puertos.camaraCan,
-      anunciador: puertos.anunciador,
-      vibrador: puertos.vibrador,
+      anunciador,
+      vibrador: vibradorConSonido,
       alIndicar: (texto) => mostrarEnLinea(contenedor, texto),
+      alRitmo: (nuevo) => {
+        if (estado.paso === 'leeCan') ritmo(nuevo);
+      },
       alTerminar: (fin) => {
         cerrarCamaraCan = null;
         despachar(fin.ok ? { tipo: 'canLeido', can: fin.can } : { tipo: 'camaraCanFallida', motivo: fin.motivo });
@@ -204,7 +261,7 @@ export function arrancar(contenedor: HTMLElement, config: Configuracion): Sesion
   const anunciadorVisible: Anunciador = {
     anunciar(texto, prioridad) {
       mostrarEnLinea(contenedor, texto);
-      puertos.anunciador.anunciar(texto, prioridad);
+      anunciador.anunciar(texto, prioridad);
     },
   };
 
@@ -234,7 +291,15 @@ export function arrancar(contenedor: HTMLElement, config: Configuracion): Sesion
 
   /** El guiado de la cara (ticket 03): dice cómo mover el móvil y graba solo con la cara bien colocada. */
   function guiarElVideo(video: VideoAbierto) {
-    const guiado = guiarCara({ video, anunciador: anunciadorVisible, vibrador: puertos.vibrador, avisarAlTerminar: false });
+    const guiado = guiarCara({
+      video,
+      anunciador: anunciadorVisible,
+      vibrador: vibradorConSonido,
+      avisarAlTerminar: false,
+      alRitmo: (nuevo) => {
+        if (estado.paso === 'haceVideo') ritmo(nuevo);
+      },
+    });
     cerrarVideoAbierto = () => {
       guiado.cancelar();
       video.cerrar();
@@ -270,6 +335,8 @@ export function arrancar(contenedor: HTMLElement, config: Configuracion): Sesion
       if (leyendoChip(estado.paso)) pararLectura();
       cerrarLaCamaraCan();
       cerrarVideo();
+      ritmo('apagado');
+      voz?.callar();
       contenedor.replaceChildren();
     },
   };

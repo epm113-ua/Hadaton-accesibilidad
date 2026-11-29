@@ -1,8 +1,20 @@
 // La página del recorrido de la demo (web/demo/index.html): la réplica del paso 3/6 del alta, que arranca
 // Sabadell te guía al pulsar «Verificar identidad». Solo para la demo: datos de ejemplo (o los del DNI leído en la app)
 // y nada se envía a ningún sitio. Sus opciones para ensayar (?directo, ?tapar, ?video=simulado…) están en OpcionesDemo.
-import { anunciadorWeb, arrancar, conectarPuenteNativo, videoIdentificacionWeb, vibradorWeb, type Sesion } from '../index';
-import type { DatosPaso2, EstadoNfc, MotivoSinLectura, VideoIdentificacion } from '../index';
+import {
+  anunciadorDeVoz,
+  anunciadorWeb,
+  arrancar,
+  conectarPuenteNativo,
+  describir,
+  guiaTactil,
+  sonidosWeb,
+  videoIdentificacionWeb,
+  vibradorWeb,
+  vozWeb,
+  type Sesion,
+} from '../index';
+import type { CamaraCan, DatosPaso2, EstadoNfc, HuecoCamara, MotivoSinLectura, VideoIdentificacion, Voz } from '../index';
 import { camaraCanSimulada, DATOS_DE_EJEMPLO, lectorChipSimulado, videoSimulado } from '../simulados';
 import { pintarConsejos } from './consejos';
 import { vibracionVisible } from './vibracionVisible';
@@ -42,6 +54,11 @@ interface OpcionesDemo {
   firmaComprobada: boolean;
   /** ?paso2=distinto: el paso 2 simulado tiene otro segundo apellido. ?paso2=no: no se pasa (no se compara). */
   paso2: 'igual' | 'distinto' | 'no';
+  /**
+   * La voz propia y los sonidos de la app. En la app están siempre (?voz=no los quita y vuelve a TalkBack); en el
+   * navegador, solo con ?voz. undefined: lo que toque según dónde se abra.
+   */
+  voz: boolean | undefined;
 }
 
 /** Solo se aceptan valores conocidos: uno mal escrito se ignora (y se avisa en la consola). */
@@ -62,22 +79,45 @@ function opcionesDe(busqueda: string): OpcionesDemo {
     nfc: esEstadoNfc(nfc) ? nfc : 'activado',
     firmaComprobada: parametros.get('firma') !== 'no',
     paso2: paso2 === 'distinto' || paso2 === 'no' ? paso2 : 'igual',
+    voz: parametros.has('voz') ? parametros.get('voz') !== 'no' : undefined,
   };
 }
 
 const AVISO_PROTOTIPO = 'Prototipo HDN: aquí el banco conectaría con una persona. No se llama a nadie.';
+
+/** Lo primero que dice la voz al abrir la app: cómo se maneja. Con TalkBack, los toques son suyos. */
+const BIENVENIDA = {
+  tactil:
+    'Sabadell te guía. Te voy leyendo cada pantalla. Toca cualquier cosa para oírla y toca otra vez para pulsarla. ' +
+    'Desliza a la derecha o a la izquierda para pasar de una a otra.',
+  talkBack: 'Sabadell te guía. Te voy leyendo cada pantalla. Con TalkBack, toca lo que quieras oír.',
+};
+const BOTON_AYUDA = 'Abajo a la derecha está el botón Hablar con una persona.';
 
 export function montarRecorrido(ventana: Window = window) {
   const documento = ventana.document;
   const $ = <T extends HTMLElement = HTMLElement>(id: string) => documento.getElementById(id) as T;
   const paso = $('paso');
   const verificar = $('verificar');
-  const anunciador = anunciadorWeb(documento.body);
   const opciones = opcionesDe(ventana.location.search);
   let leida = false;
 
   // Dentro de la app (ticket 07) se lee el chip de verdad; en un navegador, el chip es simulado.
   const nativo = conectarPuenteNativo(ventana);
+
+  // La voz propia de la app (en la app, la de Android) y sus sonidos. Sin voz, avisa el lector de pantalla.
+  const conVoz = opciones.voz ?? nativo !== null;
+  const voz: Voz | null = conVoz ? (nativo?.voz ?? vozWeb(ventana)) : null;
+  const sonidos = conVoz ? sonidosWeb(ventana) : null;
+  const anunciador = voz ? anunciadorDeVoz(voz) : anunciadorWeb(documento.body);
+  if (voz) {
+    // Con TalkBack encendido los toques son suyos; sin él, se toca para oír y otra vez para pulsar.
+    let talkBack = nativo?.lectorDePantalla() ?? false;
+    nativo?.alCambiarLectorDePantalla((activo) => (talkBack = activo));
+    guiaTactil(documento.body, { voz, sonidos, activa: () => !talkBack });
+    voz.decir(talkBack ? BIENVENIDA.talkBack : BIENVENIDA.tactil, 'interrumpir');
+    voz.decir(`${describir(paso)} ${BOTON_AYUDA}`, 'cola');
+  }
 
   const lectorChip =
     nativo?.lectorChip ??
@@ -108,6 +148,10 @@ export function montarRecorrido(ventana: Window = window) {
     opciones.videoSimulado
       ? videoSimulado()
       : conVistaPrevia($<HTMLVideoElement>('vista'), paso, videoIdentificacionWeb({ video: $<HTMLVideoElement>('vista'), rutaMediapipe: '../dist/mediapipe' }));
+
+  // La cámara del CAN también se ve: en la app, la vista previa nativa encima del hueco que deja la página; en el
+  // navegador, el hueco de una cámara simulada que acaba leyendo 123456.
+  const camaraCan = conVistaPreviaCan(paso, nativo?.camaraCan ?? camaraCanSimulada(), nativo ? nativo.colocarVistaCamara : null);
 
   let sesion: Sesion | null = null;
 
@@ -157,7 +201,7 @@ export function montarRecorrido(ventana: Window = window) {
       puertos: {
         lectorChip,
         // En la app, la cámara de atrás con ML Kit (ticket 08); en el navegador, una simulada que acaba leyendo 123456.
-        camaraCan: nativo?.camaraCan ?? camaraCanSimulada(),
+        camaraCan,
         videoIdentificacion,
         anunciador,
         vibrador,
@@ -166,6 +210,8 @@ export function montarRecorrido(ventana: Window = window) {
       datosPaso2,
       canGuardado: canGuardado ?? undefined,
       taparDatos: opciones.taparDatos,
+      voz: voz ?? undefined,
+      sonidos: sonidos ?? undefined,
     });
     sesion = actual;
     actual.escuchar('ayudaHumana', ({ desde }) => {
@@ -178,24 +224,45 @@ export function montarRecorrido(ventana: Window = window) {
       sesion = null;
       $('aviso-directo').hidden = true;
       if (resultado.ruta === 'foto') {
-        pintarConsejos(paso, anunciador).focus();
+        const titulo = pintarConsejos(paso, anunciador);
+        if (voz) voz.decir(describir(paso), 'cola');
+        else titulo.focus();
         return;
       }
       paso.innerHTML = '<h1 class="hdn-titulo" tabindex="-1">Paso 4/6</h1><p class="hdn-texto">Aquí sigue el alta, fuera de esta demo.</p>';
-      paso.querySelector('h1')!.focus();
+      if (voz) voz.decir(describir(paso), 'interrumpir');
+      else paso.querySelector('h1')!.focus();
     });
   });
 }
 
-/** La vista previa de la cámara frontal se ve, al final de la pantalla del vídeo, mientras la cámara está abierta. */
+/**
+ * Con una cámara abierta, la pantalla se ajusta al móvil: sin cabecera ni desplazamiento, y la imagen en el centro,
+ * tan grande como quepa (los estilos de .hdn-camara-abierta en alta.css).
+ */
+function modoCamara(pantalla: HTMLElement, abierta: boolean) {
+  const documento = pantalla.ownerDocument;
+  documento.body.classList.toggle('hdn-camara-abierta', abierta);
+  if (abierta && documento.scrollingElement) documento.scrollingElement.scrollTop = 0;
+}
+
+/** La imagen de la cámara va entre lo que dice la guía (la línea de estado) y los botones. */
+function ponerEnPantalla(pantalla: HTMLElement, vista: HTMLElement) {
+  const linea = pantalla.querySelector('.hdn-estado');
+  if (linea) linea.after(vista);
+  else pantalla.append(vista);
+}
+
+/** La vista previa de la cámara frontal se ve, centrada y ajustada al móvil, mientras la cámara está abierta. */
 function conVistaPrevia(vista: HTMLVideoElement, pantalla: HTMLElement, base: VideoIdentificacion): VideoIdentificacion {
   return {
     async abrir() {
       // Se mueve antes de abrir la cámara: mover un vídeo que ya se está reproduciendo podría pararlo.
-      pantalla.append(vista);
+      ponerEnPantalla(pantalla, vista);
       const apertura = await base.abrir();
       if (!apertura.ok) return apertura;
       vista.hidden = false;
+      modoCamara(pantalla, true);
       const { video } = apertura;
       return {
         ok: true,
@@ -204,9 +271,69 @@ function conVistaPrevia(vista: HTMLVideoElement, pantalla: HTMLElement, base: Vi
           grabar: (ms) => video.grabar(ms),
           cerrar() {
             vista.hidden = true;
+            modoCamara(pantalla, false);
             video.cerrar();
           },
         },
+      };
+    },
+  };
+}
+
+type ColocarVista = (hueco: HuecoCamara | null, anchoVentana: number) => void;
+
+/**
+ * La cámara del CAN con su vista previa: la página deja un hueco centrado y ajustado al móvil, y la app pinta la imagen
+ * encima (colocar); cada vez que el hueco cambia de tamaño o de sitio se le vuelve a decir dónde está. Sin «colocar»
+ * (en el navegador), se ve el hueco de la cámara simulada.
+ */
+function conVistaPreviaCan(pantalla: HTMLElement, base: CamaraCan, colocar: ColocarVista | null): CamaraCan {
+  return {
+    abrir(alVer, alFallar) {
+      const documento = pantalla.ownerDocument;
+      const ventana = documento.defaultView!;
+      const hueco = documento.createElement('div');
+      hueco.className = colocar ? 'demo-camara demo-camara--can' : 'demo-camara demo-camara--can demo-camara--simulada';
+      hueco.setAttribute('aria-hidden', 'true');
+      ponerEnPantalla(pantalla, hueco);
+      modoCamara(pantalla, true);
+
+      let cerrada = false;
+      let cuadro = 0;
+      const informar = () => {
+        cuadro = 0;
+        if (cerrada || !colocar) return;
+        const r = hueco.getBoundingClientRect();
+        colocar({ x: r.left, y: r.top, ancho: r.width, alto: r.height }, ventana.innerWidth);
+      };
+      // Como mucho una vez por fotograma de la pantalla.
+      const pedir = () => {
+        if (!cuadro) cuadro = ventana.requestAnimationFrame?.(informar) ?? ventana.setTimeout(informar, 16);
+      };
+      const observador = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(pedir);
+      observador?.observe(hueco);
+      ventana.addEventListener('resize', pedir);
+      ventana.addEventListener('scroll', pedir, true);
+
+      const quitar = () => {
+        if (cerrada) return;
+        cerrada = true;
+        observador?.disconnect();
+        ventana.removeEventListener('resize', pedir);
+        ventana.removeEventListener('scroll', pedir, true);
+        if (cuadro) (ventana.cancelAnimationFrame ?? ventana.clearTimeout).call(ventana, cuadro);
+        hueco.remove();
+        colocar?.(null, ventana.innerWidth);
+        modoCamara(pantalla, false);
+      };
+      const cerrar = base.abrir(alVer, (motivo) => {
+        quitar();
+        alFallar(motivo);
+      });
+      pedir();
+      return () => {
+        quitar();
+        cerrar();
       };
     },
   };

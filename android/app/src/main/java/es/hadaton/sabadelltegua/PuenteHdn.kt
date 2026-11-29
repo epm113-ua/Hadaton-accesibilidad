@@ -12,24 +12,81 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.util.Log
+import android.view.View
+import android.view.accessibility.AccessibilityManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
+import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
+import androidx.camera.view.PreviewView
 import org.json.JSONArray
 import org.json.JSONObject
+import kotlin.math.roundToInt
 
 /**
  * Lo que la página ve como window.HdnPuente. Los métodos @JavascriptInterface llegan en un hilo de la vista web,
  * no en el principal. Las respuestas van a la página con window.hdnNativo.recibir('<json>').
  * Contrato con la web: web/src/nativo.ts
  */
-class PuenteHdn(private val actividad: ComponentActivity, private val vista: WebView) {
+class PuenteHdn(
+    private val actividad: ComponentActivity,
+    private val vista: WebView,
+    private val vistaPrevia: PreviewView,
+) {
 
     private val nfc: NfcAdapter? = NfcAdapter.getDefaultAdapter(actividad)
     private val preferencias = actividad.getSharedPreferences("hdn", Context.MODE_PRIVATE)
     private val vibracion = Vibracion(actividad)
     private val lector = LectorDni(actividad.assets, ::enviar)
-    private val camaraCan = CamaraCanNativa(actividad, ::enviar)
+    private val camaraCan = CamaraCanNativa(actividad, vistaPrevia, ::enviar)
+    private val voz = Voz(actividad)
+    private val accesibilidad = actividad.getSystemService(AccessibilityManager::class.java)
+
+    /** Si se enciende o se apaga TalkBack con la app abierta, la web cambia cómo se toca la pantalla. */
+    private val alCambiarTalkBack = AccessibilityManager.TouchExplorationStateChangeListener { activo ->
+        enviar(JSONObject().put("tipo", "lectorDePantalla").put("activo", activo))
+    }
+
+    init {
+        accesibilidad?.addTouchExplorationStateChangeListener(alCambiarTalkBack)
+    }
+
+    /** La voz propia de la app: dice el texto al momento. Con «interrumpir», corta lo que estuviera diciendo. */
+    @JavascriptInterface
+    fun hablar(texto: String, interrumpir: Boolean) = voz.hablar(texto, interrumpir)
+
+    @JavascriptInterface
+    fun callar() = voz.callar()
+
+    /** ¿Está TalkBack (la exploración táctil) encendido? Entonces los toques son de TalkBack y la web no los gestiona. */
+    @JavascriptInterface
+    fun lectorDePantalla(): Boolean = accesibilidad?.isTouchExplorationEnabled == true
+
+    /** Con TalkBack, la persona empieza a tocar la pantalla para explorarla: la voz de la app se calla para no pisarse. */
+    fun alExplorarConTalkBack() = voz.callar()
+
+    /**
+     * Dónde se ve la vista previa de la cámara del CAN: el hueco que deja la web, en píxeles de la página
+     * ({"x","y","ancho","alto","anchoVentana"}). Con «», se oculta.
+     */
+    @JavascriptInterface
+    fun colocarVistaCamara(json: String) {
+        actividad.runOnUiThread {
+            if (json.isBlank() || !camaraCanQuerida) {
+                vistaPrevia.visibility = View.GONE
+                return@runOnUiThread
+            }
+            val hueco = JSONObject(json)
+            // De píxeles de la página a píxeles de la pantalla: la vista web ocupa todo el ancho.
+            val escala = vista.width / hueco.getDouble("anchoVentana")
+            val px = { clave: String -> (hueco.getDouble(clave) * escala).roundToInt() }
+            vistaPrevia.layoutParams = FrameLayout.LayoutParams(px("ancho"), px("alto")).apply {
+                leftMargin = px("x")
+                topMargin = px("y")
+            }
+            vistaPrevia.visibility = View.VISIBLE
+        }
+    }
 
     /** La web quiere la cámara del CAN abierta (si se cierra mientras se pide el permiso, al concederlo no se abre). */
     @Volatile
@@ -113,7 +170,10 @@ class PuenteHdn(private val actividad: ComponentActivity, private val vista: Web
     @JavascriptInterface
     fun cerrarCamaraCan() {
         camaraCanQuerida = false
-        actividad.runOnUiThread { camaraCan.cerrar() }
+        actividad.runOnUiThread {
+            camaraCan.cerrar()
+            vistaPrevia.visibility = View.GONE
+        }
     }
 
     fun alPermisoCamaraCan(concedido: Boolean) {
@@ -123,6 +183,8 @@ class PuenteHdn(private val actividad: ComponentActivity, private val vista: Web
 
     fun alDestruir() {
         camaraCan.liberar()
+        voz.liberar()
+        accesibilidad?.removeTouchExplorationStateChangeListener(alCambiarTalkBack)
     }
 
     /** Abre los ajustes del NFC; si el móvil no tiene esa pantalla, los de conexiones inalámbricas. */

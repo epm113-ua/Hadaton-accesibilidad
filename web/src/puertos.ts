@@ -8,6 +8,34 @@ export interface Anunciador {
   anunciar(texto: string, prioridad: Prioridad): void;
 }
 
+/** «interrumpir» calla lo que se estuviera diciendo; «cola» lo dice cuando acabe. */
+export type ModoVoz = 'interrumpir' | 'cola';
+
+/**
+ * La voz propia de la app: habla al momento, sin esperar al lector de pantalla (que a veces llega tarde o lee otra cosa).
+ * En la app, la voz de Android; en el navegador, la del navegador.
+ */
+export interface Voz {
+  decir(texto: string, modo: ModoVoz): void;
+  callar(): void;
+}
+
+/** Sonidos sueltos: uno por cada señal háptica y los de tocar la pantalla. */
+export type Sonido = Senal | 'toque' | 'pulsar';
+
+/**
+ * Ritmo del pitido que guía, como en un videojuego o el sensor de aparcamiento: más rápido cuanto más cerca de la
+ * posición buena. «buscando» es un pitido lento de radar; «reloj», un tic por segundo mientras se lee o se graba.
+ */
+export type Ritmo = 'apagado' | 'buscando' | 'lejos' | 'cerca' | 'centrado' | 'reloj';
+
+/** Altavoz del móvil para los sonidos de la app. */
+export interface Sonidos {
+  sonar(sonido: Sonido): void;
+  /** Cambia el pitido de guía (con el mismo ritmo, sigue igual). */
+  ritmo(ritmo: Ritmo): void;
+}
+
 /** Las seis señales hápticas: cada aviso lleva una. */
 export type Senal = 'atencion' | 'buscando' | 'cerca' | 'quieto' | 'hecho' | 'error';
 

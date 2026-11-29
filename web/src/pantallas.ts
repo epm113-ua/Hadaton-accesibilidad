@@ -125,6 +125,11 @@ export function refrescar(contenedor: HTMLElement, estado: Estado) {
 export interface OpcionesPantallas {
   /** Para proyectar la demo: el número del DNI y las fechas no se ven ni se leen en pantalla. */
   taparDatos?: boolean;
+  /**
+   * Con la voz de la app: el CAN se escribe con un teclado de números grande en la pantalla (sin TalkBack, el teclado
+   * del móvil no dice nada), y cada tecla se confirma con «decir».
+   */
+  teclado?: { decir(texto: string): void };
 }
 
 /** Pinta la pantalla del paso actual y devuelve su título, que recibirá el foco. */
@@ -152,7 +157,7 @@ export function pintar(contenedor: HTMLElement, estado: Estado, despachar: Despa
 
     case 'escribeCan': {
       h1.textContent = 'Escribe el CAN de tu DNI';
-      const campo = campoCan(estado.borradorCan ?? '');
+      const campo = campoCan(estado.borradorCan ?? '', opciones.teclado);
       const continuar = botonPrincipal('Continuar', () => despachar({ tipo: 'escribirCan', can: campo.input.value }));
       // aria-disabled en vez de disabled: el botón sigue siendo alcanzable, y el motivo se ve y se lee con él.
       const actualizar = () => {
@@ -172,6 +177,7 @@ export function pintar(contenedor: HTMLElement, estado: Estado, despachar: Despa
         campo.nodo.classList.add('hdn-codigo--error');
         cuerpo.push(errorDeCampo(estado.error));
       }
+      if (campo.teclado) cuerpo.push(campo.teclado);
       cuerpo.push(continuar, enlaceDeAccion('No sé mi CAN', () => despachar({ tipo: 'noSeMiCan' })));
       break;
     }
@@ -304,8 +310,54 @@ function lineaDeEstado(estado: Estado) {
   return linea;
 }
 
+/** «Faltan 3 dígitos.» o, con el CAN completo, los seis números y qué hacer. */
+function quedan(digitos: string): string {
+  const faltan = LONGITUD_CAN - digitos.length;
+  if (faltan === 0) return `CAN completo: ${digitos.split('').join(', ')}. Ahora pulsa Continuar, debajo del teclado.`;
+  return faltan === 1 ? 'Falta 1 dígito.' : `Faltan ${faltan} dígitos.`;
+}
+
+/** Teclado de números grande: cada tecla escribe en el campo (como si se tecleara) y se dice qué queda. */
+function tecladoCan(input: HTMLInputElement, decir: (texto: string) => void) {
+  const escribir = (digitos: string) => {
+    input.value = digitos;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  const tecla = (texto: string, nombre: string, alPulsar: () => void) => {
+    const b = boton('hdn-tecla', texto, alPulsar);
+    b.setAttribute('aria-label', nombre);
+    return b;
+  };
+  const numeros = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'].map((d) =>
+    tecla(d, d, () => {
+      if (input.value.length >= LONGITUD_CAN) {
+        decir(`Ya están los ${LONGITUD_CAN} números. Para cambiar uno, pulsa Borrar.`);
+        return;
+      }
+      escribir(input.value + d);
+      decir(`${d}. ${quedan(input.value)}`);
+    }),
+  );
+  const borrar = tecla('Borrar', 'Borrar', () => {
+    if (!input.value) {
+      decir('No hay nada que borrar.');
+      return;
+    }
+    escribir(input.value.slice(0, -1));
+    decir(`Borrado. ${quedan(input.value)}`);
+  });
+  borrar.classList.add('hdn-tecla--borrar');
+  const hueco = elemento('span', 'hdn-tecla-hueco');
+  hueco.setAttribute('aria-hidden', 'true');
+  // 1 2 3 / 4 5 6 / 7 8 9 / · 0 Borrar, como el teclado de un teléfono.
+  const teclado = elemento('div', 'hdn-teclado', ...numeros.slice(0, 9), hueco, numeros[9], borrar);
+  teclado.setAttribute('role', 'group');
+  teclado.setAttribute('aria-label', 'Teclado de números');
+  return teclado;
+}
+
 /** Seis casillas a la vista; para el lector de pantalla, un único campo «CAN, 6 dígitos» con su ayuda. */
-function campoCan(inicial: string) {
+function campoCan(inicial: string, conTeclado?: { decir(texto: string): void }) {
   const label = elemento('label', 'hdn-oculto', 'CAN, 6 dígitos');
   label.htmlFor = 'hdn-can';
   const input = elemento('input', 'hdn-codigo__campo');
@@ -329,7 +381,10 @@ function campoCan(inicial: string) {
   };
   input.addEventListener('input', repintar);
   repintar();
-  return { nodo: elemento('div', 'hdn-codigo', label, input, casillas, ayuda), input, ayuda };
+  // Con el teclado grande, el del móvil no sale al tocar el campo.
+  if (conTeclado) input.inputMode = 'none';
+  const teclado = conTeclado ? tecladoCan(input, conTeclado.decir) : null;
+  return { nodo: elemento('div', 'hdn-codigo', label, input, casillas, ayuda), input, ayuda, teclado };
 }
 
 /** Lo que hay escrito en el campo del CAN de la pantalla actual (undefined si no está esa pantalla). */

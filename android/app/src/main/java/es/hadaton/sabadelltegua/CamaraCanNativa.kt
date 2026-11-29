@@ -8,9 +8,12 @@ import androidx.camera.core.CameraSelector
 import androidx.camera.core.ExperimentalGetImage
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
+import androidx.camera.core.Preview
+import androidx.camera.core.resolutionselector.AspectRatioStrategy
 import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.Text
@@ -22,12 +25,14 @@ import java.util.concurrent.Executors
 
 /**
  * Cámara de atrás con reconocimiento de texto en el propio móvil (ML Kit, modelo incluido en la app), para leer el CAN
- * del anverso (ticket 08). No hay vista previa y no se guarda nada: cada imagen se analiza en memoria y a la web solo
- * le llegan las líneas de texto reconocidas, con su caja en fracciones de la imagen derecha. La guía de voz y vibración
- * y la elección del CAN las decide la web (web/src/guiaCan.ts).
+ * del anverso (ticket 08). La imagen se ve en la vista previa (para quien acompaña o tiene resto visual) y no se guarda
+ * nada: cada imagen se analiza en memoria y a la web solo le llegan las líneas de texto reconocidas, con su caja en
+ * fracciones de la imagen derecha. La guía de voz, sonidos y vibración y la elección del CAN las decide la web
+ * (web/src/guiaCan.ts). Dónde se ve la vista previa lo decide la web (PuenteHdn.colocarVistaCamara).
  */
 class CamaraCanNativa(
     private val actividad: ComponentActivity,
+    private val vistaPrevia: PreviewView,
     private val enviar: (JSONObject) -> Unit,
 ) {
     private val ejecutor = Executors.newSingleThreadExecutor()
@@ -50,18 +55,25 @@ class CamaraCanNativa(
                 val camaras = futuro.get()
                 proveedor = camaras
                 // 1280×720 o lo más parecido: con menos, los números del CAN salen demasiado pequeños para leerlos bien.
+                // La vista previa tiene la misma proporción (16:9): se ve exactamente lo que se analiza.
+                val proporcion = AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY
                 val resolucion = ResolutionSelector.Builder()
+                    .setAspectRatioStrategy(proporcion)
                     .setResolutionStrategy(
                         ResolutionStrategy(Size(1280, 720), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER),
                     )
                     .build()
+                val previa = Preview.Builder()
+                    .setResolutionSelector(ResolutionSelector.Builder().setAspectRatioStrategy(proporcion).build())
+                    .build()
+                previa.setSurfaceProvider(vistaPrevia.surfaceProvider)
                 val analisis = ImageAnalysis.Builder()
                     .setResolutionSelector(resolucion)
                     .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                     .build()
                 analisis.setAnalyzer(ejecutor) { imagen -> analizar(imagen) }
                 camaras.unbindAll()
-                camaras.bindToLifecycle(actividad, CameraSelector.DEFAULT_BACK_CAMERA, analisis)
+                camaras.bindToLifecycle(actividad, CameraSelector.DEFAULT_BACK_CAMERA, previa, analisis)
             } catch (e: Exception) {
                 Log.w(ETIQUETA, "No se ha podido abrir la cámara", e)
                 abierta = false
