@@ -44,11 +44,13 @@
 
   <script src="../dist/mediapipe/face_detection.js"></script>
   <script type="module">
-    import { abrirCamaraFrontal, anunciadorWeb, conectarPuenteNativo, guiarCara, PATRONES, prioridadDe, vibradorWeb } from '../dist/sabadell-te-guia.js';
+    import { abrirCamaraFrontal, anunciadorDeVoz, anunciadorWeb, conectarPuenteNativo, guiarCara, PATRONES, prioridadDe, vibradorWeb } from '../dist/sabadell-te-guia.js';
     import { vibracionVisible } from '../dist/demo.js';
 
     const $ = (id) => document.getElementById(id);
-    const base = anunciadorWeb(document.body);
+    const nativo = conectarPuenteNativo(window);
+    // En la app, la guía la dice la voz de la app al momento (no hace falta TalkBack); en el navegador, el lector de pantalla.
+    const base = nativo ? anunciadorDeVoz(nativo.voz) : anunciadorWeb(document.body);
     // Lo que se anuncia también se ve, para quien acompaña o mira la demo.
     const anunciador = {
       anunciar(texto, prioridad) {
@@ -59,7 +61,7 @@
 
     // En la app, el puente nativo vibra en cualquier Android; en el navegador, solo Chrome para Android.
     // La vibración también se ve en pantalla, con su ritmo, para quien mira la demo.
-    const vibrador = vibracionVisible(conectarPuenteNativo(window)?.vibrador ?? vibradorWeb(), $('vibracion'));
+    const vibrador = vibracionVisible(nativo?.vibrador ?? vibradorWeb(), $('vibracion'));
 
     let camara = null;
     let guiado = null;
