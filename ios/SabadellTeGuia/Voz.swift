@@ -4,6 +4,7 @@ import UIKit
 /// La voz propia de la app: dice cada pantalla, aviso e indicación al momento. Con «interrumpir», corta lo que estuviera
 /// diciendo. Con VoiceOver encendido, lo dice a través de VoiceOver (un anuncio): así la voz de la app y VoiceOver no se
 /// pisan, y suena con la voz y la velocidad que la persona tiene elegidas.
+@MainActor
 final class Voz {
     private let sintetizador = AVSpeechSynthesizer()
     private let espanol = AVSpeechSynthesisVoice(language: "es-ES")

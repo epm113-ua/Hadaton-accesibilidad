@@ -74,6 +74,14 @@
 - **Vista previa de la cámara del CAN** (antes no había), y las dos cámaras se ajustan y se centran en la pantalla: sin cabecera ni desplazamiento, entre la indicación y los botones.
 - **APK para compartir sin Android Studio:** GitHub compila la app en cada cambio, comprueba que no pide permiso de Internet y publica `SabadellTeGuia.apk` en Releases. Se firma con una clave de prueba del prototipo (sin valor fuera de la demo).
 
+## Versión de iPhone (29/11, noche, rama `SabadellTeGuía_IOS`)
+
+- **Mismo producto, otra capa nativa:** la web (pantallas, lógica, voz, sonidos, guías) es la misma; la app de iPhone (`ios/`) le da el mismo `window.HdnPuente` que Android. En iPhone el puente lo construye `web/dist/puente-ios.js`, porque WKWebView solo manda mensajes sin respuesta inmediata: lo que la web pregunta al momento (NFC, CAN guardado, VoiceOver) lo guarda el puente y la app lo pone al día.
+- **Chip:** Core NFC con NFCPassportReader (PACE con CAN, fijado a un commit). El sistema enseña su propia hoja de lectura; cerrarla cuenta como un intento fallido.
+- **Vídeo-identificación nativa en iPhone** (cámara frontal y Vision), en vez de la de la web: en WKWebView, la cámara y MediaPipe de la web no son fiables con páginas servidas desde la propia app.
+- **Con VoiceOver,** la voz de la app habla mediante anuncios de VoiceOver, para no pisarse.
+- **Sin probar en un iPhone:** compila en GitHub, pero hay que probarla con un iPhone, un Mac con Xcode y una cuenta de Apple. El IPA que publica GitHub no está firmado.
+
 ## Prototipo de estados de la identificación (27/11)
 
 - Página: https://claude.ai/artifact/L4FinDfja5nMRV8ynWnBvu (privada hasta que se comparta). Lógica en un módulo puro, listo para llevar al código real.
