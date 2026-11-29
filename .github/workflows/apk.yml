@@ -1,0 +1,109 @@
+# Compila Sabadell te guía y publica el APK para instalarlo sin Android Studio.
+# - En main: una versión publicada («Releases») con SabadellTeGuia.apk, lista para compartir.
+# - En otras ramas: una versión de prueba (pre-release), para probar antes de fusionar.
+# Si falla, abre una incidencia con el final del registro.
+name: APK de Sabadell te guía
+
+on:
+  push:
+    branches: ['**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+# Con «shell: bash», cada paso usa pipefail: si falla un comando antes de «tee», falla el paso.
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Web (tipos, tests y compilación)
+        working-directory: web
+        run: |
+          npm ci 2>&1 | tee -a ../registro.log
+          npm run typecheck 2>&1 | tee -a ../registro.log
+          npm test 2>&1 | tee -a ../registro.log
+          npm run build 2>&1 | tee -a ../registro.log
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --stacktrace 2>&1 | tee -a ../registro.log
+
+      - name: Comprobar que la app no pide Internet
+        run: |
+          APK=android/app/build/outputs/apk/release/app-release.apk
+          AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/aapt2
+          "$AAPT2" dump permissions "$APK" | tee permisos.txt | tee -a registro.log
+          if grep -q "android.permission.INTERNET" permisos.txt; then
+            echo "La app pide permiso de Internet y no debe." | tee -a registro.log
+            exit 1
+          fi
+          cp "$APK" SabadellTeGuia.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SabadellTeGuia
+          path: SabadellTeGuia.apk
+
+      - name: Publicar el APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          COMMIT=$(git rev-parse --short HEAD)
+          if [ "${{ github.ref_name }}" = "main" ]; then
+            gh release create "app-${{ github.run_number }}" SabadellTeGuia.apk \
+              --target "${{ github.sha }}" --latest \
+              --title "Sabadell te guía by HDN (versión ${{ github.run_number }})" \
+              --notes "APK de Sabadell te guía compilado desde main ($COMMIT). Descárgalo en el móvil o compártelo por WhatsApp; para instalarlo hay que permitir «Instalar apps desconocidas». Es un prototipo: no pide permiso de Internet y los datos del DNI no salen del móvil."
+          else
+            gh release create "prueba-${{ github.run_number }}" SabadellTeGuia.apk \
+              --target "${{ github.sha }}" --prerelease \
+              --title "Prueba de la rama ${{ github.ref_name }} (${COMMIT})" \
+              --notes "APK de prueba de la rama ${{ github.ref_name }} ($COMMIT). No es la versión final."
+          fi
+
+      - name: Avisar del fallo
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "La compilación del APK ha fallado en la rama \`${{ github.ref_name }}\` (commit ${{ github.sha }})."
+            echo
+            echo "Errores:"
+            echo '```'
+            grep -nE "^e: |error:|ERROR|What went wrong|FAIL|✗|×" registro.log 2>/dev/null | head -n 80 || true
+            echo '```'
+            echo "Final del registro:"
+            echo '```'
+            tail -n 80 registro.log 2>/dev/null || echo "Sin registro."
+            echo '```'
+          } > fallo.md
+          gh issue create --title "Fallo al compilar el APK (#${{ github.run_number }})" --body-file fallo.md

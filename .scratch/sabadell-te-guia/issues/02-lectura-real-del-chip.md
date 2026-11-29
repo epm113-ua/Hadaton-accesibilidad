@@ -10,7 +10,7 @@ Esta es la pieza en la que se apoya la candidatura: la que se enseña en directo
 
 **Bloqueado por:** ninguno (se puede empezar ya).
 
-**Estado:** ready-for-agent
+**Estado:** código escrito (app en `android/`, puente web en `web/src/nativo.ts`, página `web/demo/lectura.html`). Falta compilarla en Android Studio y hacer las diez lecturas con el DNI real.
 
 - [ ] PACE con CAN y lectura de los datos personales del chip. Hay que medir y apuntar cuánto tarda.
 - [ ] Se comprueba la firma del documento. Si falla o no se puede comprobar, el resultado dice «DNI leído», nunca «verificado».

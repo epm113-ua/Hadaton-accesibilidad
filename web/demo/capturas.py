@@ -23,7 +23,8 @@ with sync_playwright() as p:
     errores = []
     page.on("pageerror", lambda e: errores.append(str(e)))
     page.on("console", lambda m: errores.append(m.text) if m.type == "error" else None)
-    page.goto("http://localhost:8765/demo/index.html")
+    # Vídeo simulado: sin cámara, una cara que acaba bien colocada.
+    page.goto("http://localhost:8765/demo/index.html?video=simulado")
 
     capturas = []
 
@@ -54,7 +55,9 @@ with sync_playwright() as p:
     titulo(page, "Ahora, un breve vídeo")
     captura("video")
     page.click("text=Empezar el vídeo")
-    titulo(page, "Hemos recibido tu identificación", timeout=20000)
+    page.wait_for_timeout(4500)
+    captura("video-guiado")
+    titulo(page, "Hemos recibido tu identificación", timeout=30000)
     captura("enviada")
     page.click("text=Continuar")
     titulo(page, "Paso 4/6")

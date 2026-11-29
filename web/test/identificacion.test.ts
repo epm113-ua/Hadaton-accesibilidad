@@ -1,13 +1,4 @@
-import { arrancar } from '../src/index';
-import { boton, escribir, esperar, LUCIA, piezasSimuladas, titulo } from './piezas';
-
-function montar() {
-  document.body.innerHTML = '<main id="paso"></main>';
-  const contenedor = document.getElementById('paso')!;
-  const piezas = piezasSimuladas();
-  const sesion = arrancar(contenedor, { puertos: piezas.puertos });
-  return { contenedor, piezas, sesion };
-}
+import { boton, colocarLaCara, escribir, esperar, hastaAcercarElDni, LUCIA, montar, titulo } from './piezas';
 
 describe('Contratación asistida: identificación', () => {
   it('al arrancar presenta la lectura del chip con el foco en el título y dice qué va a pasar', () => {
@@ -68,7 +59,7 @@ describe('Contratación asistida: identificación', () => {
 
     lectura.avisos.chipDetectado();
     expect(piezas.ultimoAnuncio()).toEqual({ texto: 'Chip encontrado. No lo muevas.', prioridad: 'urgente' });
-    expect(piezas.ultimaVibracion()).toEqual([1200]);
+    expect(piezas.ultimaVibracion()).toEqual([100]); // un toque: la vibración larga podría mover el DNI
     expect(contenedor.querySelector('.hdn-estado')?.textContent).toBe('Chip encontrado. No lo muevas.');
     expect(boton(contenedor, 'Prefiero hacer una foto del DNI').hidden).toBe(true);
 
@@ -113,8 +104,10 @@ describe('Contratación asistida: identificación', () => {
     expect(piezas.ultimoAnuncio().texto).toBe('Móvil a la altura de tu cara.');
 
     boton(contenedor, 'Empezar el vídeo').click();
+    expect(piezas.ultimoAnuncio().texto).toBe('Abro la cámara. Si el móvil te pide permiso, acéptalo.');
+    await colocarLaCara(piezas);
     expect(piezas.grabaciones).toHaveLength(1);
-    expect(piezas.ultimoAnuncio().texto).toBe('Grabando. Mira al móvil.');
+    expect(piezas.ultimoAnuncio().texto).toBe('Grabando. Son 5 segundos.');
     await piezas.grabaciones[0].terminar('video-001');
 
     expect(titulo(contenedor)).toBe('Hemos recibido tu identificación');
@@ -125,7 +118,7 @@ describe('Contratación asistida: identificación', () => {
 
     boton(contenedor, 'Continuar').click();
     expect(resultados).toEqual([
-      { ruta: 'chip', datos: LUCIA, firmaComprobada: true, referenciaVideo: 'video-001' },
+      { ruta: 'chip', datos: LUCIA, firmaComprobada: true, referenciaVideo: 'video-001', coincidencias: null },
     ]);
   });
 
@@ -186,7 +179,7 @@ describe('Contratación asistida: identificación', () => {
     expect(piezas.vibraciones).toHaveLength(vibracionesAntes);
   });
 
-  it('pulsar dos veces «Empezar el vídeo» graba un solo vídeo', async () => {
+  it('pulsar dos veces «Empezar el vídeo» abre la cámara una sola vez y graba un solo vídeo', async () => {
     const { contenedor, piezas } = montar();
     await hastaAcercarElDni(contenedor);
     await piezas.lecturas[0].responder({ ok: true, datos: LUCIA, firmaComprobada: true });
@@ -195,17 +188,12 @@ describe('Contratación asistida: identificación', () => {
     const empezar = boton(contenedor, 'Empezar el vídeo');
     empezar.click();
     empezar.click();
+    await colocarLaCara(piezas);
 
+    expect(piezas.video.aperturas).toBe(1);
     expect(piezas.grabaciones).toHaveLength(1);
   });
 });
-
-async function hastaAcercarElDni(contenedor: HTMLElement) {
-  boton(contenedor, 'Empezar').click();
-  escribir(contenedor.querySelector<HTMLInputElement>('input')!, '123456');
-  boton(contenedor, 'Continuar').click();
-  await esperar();
-}
 
 function datosVisibles(contenedor: HTMLElement): Record<string, string> {
   const pares: Record<string, string> = {};

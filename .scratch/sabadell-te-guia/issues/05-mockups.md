@@ -2,7 +2,7 @@
 
 **Responsable:** Financiero 2 · **Tiempo orientativo:** 4 h (sábado noche y domingo por la mañana)
 
-**Qué construir:** los mockups a tamaño de móvil de las ocho pantallas de HDN ID Accesible y de las dos de error («Activa el NFC de tu móvil» y «No hemos podido leer el chip»). Llevan el diseño exacto del alta (especificación, apartados «Diseño: idéntico al alta» y «Pantallas del módulo») y los textos de la especificación, en tú. Sirven de modelo a los informáticos y salen en el vídeo.
+**Qué construir:** los mockups a tamaño de móvil de las ocho pantallas de Sabadell te guía y de las dos de error («Activa el NFC de tu móvil» y «No hemos podido leer el chip»). Llevan el diseño exacto del alta (especificación, apartados «Diseño: idéntico al alta» y «Pantallas del módulo») y los textos de la especificación, en tú. Sirven de modelo a los informáticos y salen en el vídeo.
 
 Cuando el ticket 06 tenga las Tarjetas, se añade la pantalla de condiciones del paso 2 con ellas. Ese mockup no bloquea a nadie.
 
