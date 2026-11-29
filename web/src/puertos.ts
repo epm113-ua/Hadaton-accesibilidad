@@ -1,4 +1,4 @@
-// Puertos: lo que HDN ID Accesible necesita del dispositivo y del proveedor de identificación.
+// Puertos: lo que Sabadell te guía necesita del dispositivo y del proveedor de identificación.
 // El alta (o la demo) entrega una implementación de cada uno; los tests entregan versiones simuladas.
 
 export type Prioridad = 'normal' | 'urgente';

@@ -1,4 +1,4 @@
-package es.hadaton.hdnid
+package es.hadaton.sabadelltegua
 
 import android.content.Context
 import android.os.Build

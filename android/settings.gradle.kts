@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "HdnIdAccesible"
+rootProject.name = "SabadellTeGuia"
 include(":app")

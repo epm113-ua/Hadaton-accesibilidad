@@ -1,4 +1,4 @@
-// HDN ID Accesible: API pública de la Contratación asistida.
+// Sabadell te guía: API pública de la Contratación asistida.
 import {
   aplicar,
   inicial,

@@ -1,4 +1,4 @@
-package es.hadaton.hdnid
+package es.hadaton.sabadelltegua
 
 import android.Manifest
 import android.content.pm.PackageManager
@@ -13,7 +13,7 @@ import androidx.activity.ComponentActivity
 import androidx.webkit.WebViewAssetLoader
 
 /**
- * App de la demo: una vista web con las páginas de HDN ID Accesible y un puente nativo
+ * App de la demo: una vista web con las páginas de Sabadell te guía y un puente nativo
  * (window.HdnPuente) para lo que la web no puede hacer: leer el chip del DNI y vibrar en cualquier móvil.
  * La cámara frontal (vídeo-identificación guiada) la usa la propia web; la app solo le da el permiso.
  */

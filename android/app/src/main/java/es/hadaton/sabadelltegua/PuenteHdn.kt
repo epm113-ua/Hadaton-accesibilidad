@@ -1,4 +1,4 @@
-package es.hadaton.hdnid
+package es.hadaton.sabadelltegua
 
 import android.Manifest
 import android.content.BroadcastReceiver

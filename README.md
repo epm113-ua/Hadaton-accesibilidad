@@ -1,8 +1,8 @@
-# HDN ID Accesible
+# Sabadell te guía
 
 Equipo Hadatón · I Hackathon de Tecnologías Accesibles e Inclusivas (Alicante, 2026) · Reto de Banco Sabadell.
 
-HDN ID Accesible es la **Contratación asistida**: una capa que se incluye en el alta que Sabadell ya tiene y hace accesible la identificación para personas con discapacidad visual, con voz y vibraciones. En lugar de fotografiar el DNI, la persona lo acerca al móvil y se lee su chip; el CAN se escribe o lo lee la cámara, y la vídeo-identificación se guía con voz y vibraciones.
+Sabadell te guía es la **Contratación asistida**: una capa que se incluye en el alta que Sabadell ya tiene y hace accesible la identificación para personas con discapacidad visual, con voz y vibraciones. En lugar de fotografiar el DNI, la persona lo acerca al móvil y se lee su chip; el CAN se escribe o lo lee la cámara, y la vídeo-identificación se guía con voz y vibraciones.
 
 Perfiles: persona ciega (con TalkBack o VoiceOver) y persona con baja visión.
 
@@ -16,8 +16,8 @@ Entrega: lunes 30/11, a la 1 y poco más.
 | `docs/especificacion-identificacion.md` | Especificación de la identificación: historias de usuario, API, diseño idéntico al alta, pruebas y alcance. |
 | `docs/decisiones-del-diseno.md` | Registro de decisiones y hechos comprobados. |
 | `docs/ensayo-del-directo.md` | Cómo preparar el móvil, proyectarlo con scrcpy, grabar el clip de respaldo y ensayar el directo. |
-| `.scratch/hdn-id-accesible/issues/` | Los 13 tickets, numerados por dependencias, con responsable y criterios de aceptación. |
-| `web/` | HDN ID Accesible: el módulo web (API, lógica, pantallas), sus tests y la demo (`web/src/demo/`, `web/demo/`). |
+| `.scratch/sabadell-te-guia/issues/` | Los 13 tickets, numerados por dependencias, con responsable y criterios de aceptación. |
+| `web/` | Sabadell te guía: el módulo web (API, lógica, pantallas), sus tests y la demo (`web/src/demo/`, `web/demo/`). |
 | `android/` | La app de la demo: la misma web con la lectura real del chip, la cámara del CAN (ML Kit) y la vibración nativa. |
 | `prototipos/prototipo-estados-identificacion.html` | Prototipo anterior de la lógica de estados, con recorridos y señales hápticas. Su panel braille era del perfil sordociego, ya descartado; la lógica vigente está en `web/`. |
 | `scripts/` | Comprobación del prototipo (`node scripts/comprobar_prototipo.js prototipos/prototipo-estados-identificacion.html`) y capturas con Playwright. |

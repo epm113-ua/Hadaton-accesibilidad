@@ -24,7 +24,7 @@
 
     <application
         android:allowBackup="false"
-        android:label="HDN ID Accesible"
+        android:label="Sabadell te guía"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
 

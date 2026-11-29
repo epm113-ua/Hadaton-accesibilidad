@@ -1,4 +1,4 @@
-package es.hadaton.hdnid
+package es.hadaton.sabadelltegua
 
 import android.os.SystemClock
 import android.util.Log

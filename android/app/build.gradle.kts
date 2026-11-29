@@ -7,21 +7,43 @@ plugins {
 val webGenerada = layout.buildDirectory.dir("generated/web")
 
 android {
-    namespace = "es.hadaton.hdnid"
+    namespace = "es.hadaton.sabadelltegua"
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "es.hadaton.hdnid"
+        applicationId = "es.hadaton.sabadelltegua"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "0.1"
+        versionCode = 2
+        versionName = "1.0"
+    }
+
+    // Clave de prueba del prototipo, no secreta (su contraseña está aquí). Sirve para que el APK que se comparte y el
+    // que se compila en Android Studio lleven la misma firma y se puedan instalar uno encima del otro.
+    // No vale para publicar en Google Play.
+    signingConfigs {
+        create("prototipo") {
+            storeFile = file("firma-prototipo.jks")
+            storePassword = "prototipo-hdn"
+            keyAlias = "prototipo"
+            keyPassword = "prototipo-hdn"
+        }
     }
 
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("prototipo")
+        }
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("prototipo")
         }
+    }
+
+    // Que un aviso del análisis de código no impida generar el APK del prototipo.
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
     }
 
     compileOptions {

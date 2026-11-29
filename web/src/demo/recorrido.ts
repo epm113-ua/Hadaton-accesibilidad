@@ -1,5 +1,5 @@
 // La página del recorrido de la demo (web/demo/index.html): la réplica del paso 3/6 del alta, que arranca
-// HDN ID Accesible al pulsar «Verificar identidad». Solo para la demo: datos de ejemplo (o los del DNI leído en la app)
+// Sabadell te guía al pulsar «Verificar identidad». Solo para la demo: datos de ejemplo (o los del DNI leído en la app)
 // y nada se envía a ningún sitio. Sus opciones para ensayar (?directo, ?tapar, ?video=simulado…) están en OpcionesDemo.
 import { anunciadorWeb, arrancar, conectarPuenteNativo, videoIdentificacionWeb, vibradorWeb, type Sesion } from '../index';
 import type { DatosPaso2, EstadoNfc, MotivoSinLectura, VideoIdentificacion } from '../index';
@@ -174,7 +174,7 @@ export function montarRecorrido(ventana: Window = window) {
     });
     actual.escuchar('resultado', (resultado) => {
       // Sin los datos del DNI: en la app son los de verdad.
-      console.info('HDN ID Accesible ha terminado por la ruta:', resultado.ruta);
+      console.info('Sabadell te guía ha terminado por la ruta:', resultado.ruta);
       sesion = null;
       $('aviso-directo').hidden = true;
       if (resultado.ruta === 'foto') {

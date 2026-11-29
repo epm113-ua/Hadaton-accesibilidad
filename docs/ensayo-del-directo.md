@@ -22,7 +22,7 @@ Cómo se escribe el CAN o cómo lo lee la cámara se enseña en el vídeo (ticke
 3. **Guardar el CAN** en la página de lectura (`lectura.html`): se escribe, se pulsa «Leer el DNI» y queda guardado. Ahí mismo, las **diez lecturas seguidas sin fallo** del ticket 02.
 4. **Abrir el recorrido del directo:** en `lectura.html`, el enlace «Ir al recorrido del directo», o con el móvil conectado:
    ```bash
-   adb shell am start -n es.hadaton.hdnid/.MainActivity --es pagina "https://appassets.androidplatform.net/assets/web/demo/index.html?directo"
+   adb shell am start -n es.hadaton.sabadelltegua/.MainActivity --es pagina "https://appassets.androidplatform.net/assets/web/demo/index.html?directo"
    ```
    Si no hay CAN guardado, la página lo avisa («no hay ningún CAN guardado») y pide escribirlo.
 5. **Dar el permiso de la cámara** haciendo un recorrido completo de ensayo, para que en directo no salga el diálogo del permiso.
