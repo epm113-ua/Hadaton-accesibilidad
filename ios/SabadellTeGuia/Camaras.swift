@@ -12,10 +12,10 @@ final class Camaras: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
 
     private enum ErrorCamara: Error { case sinCamara }
 
-    private let sesion = AVCaptureSession()
+    /// La sesión de captura: la vista previa (VistaPrevia) la enseña.
+    let sesion = AVCaptureSession()
     private let salida = AVCaptureVideoDataOutput()
     private let cola = DispatchQueue(label: "es.hadaton.sabadelltegua.camaras")
-    private let vistaPrevia: VistaPrevia
     private let enviar: ([String: Any]) -> Void
 
     /// Qué cámara quiere abierta la web. Solo en el hilo principal.
@@ -27,11 +27,9 @@ final class Camaras: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     private var grabacion: Grabacion?
     private var videos: [URL] = []
 
-    init(vistaPrevia: VistaPrevia, enviar: @escaping ([String: Any]) -> Void) {
-        self.vistaPrevia = vistaPrevia
+    init(enviar: @escaping ([String: Any]) -> Void) {
         self.enviar = enviar
         super.init()
-        vistaPrevia.capaPrevia.session = sesion
     }
 
     /// En el hilo principal. Si falta el permiso, se pide; sin él, la web recibe «sinPermiso».
@@ -52,11 +50,10 @@ final class Camaras: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         }
     }
 
-    /// En el hilo principal.
+    /// En el hilo principal. (Quien la llama oculta la vista previa.)
     func cerrar(_ modo: Modo) {
         guard abierta == modo else { return }
         abierta = nil
-        vistaPrevia.isHidden = true
         cola.async {
             self.modo = nil
             self.grabacion?.cancelar()

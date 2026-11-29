@@ -4,7 +4,9 @@
 
 Sabadell te guía es la **Contratación asistida**: una capa que se incluye en el alta que Sabadell ya tiene y hace accesible la identificación para personas con discapacidad visual, con su propia voz, sonidos y vibraciones. En lugar de fotografiar el DNI, la persona lo acerca al móvil y se lee su chip; el CAN se escribe o lo lee la cámara, y la vídeo-identificación se guía con voz, sonidos y vibraciones.
 
-Perfiles: persona ciega (con la voz de la app, con o sin TalkBack) y persona con baja visión.
+Perfiles: persona ciega (con la voz de la app, con o sin TalkBack o VoiceOver) y persona con baja visión.
+
+Funciona en **Android** (`android/`) y, en la rama `SabadellTeGuía_IOS`, también en **iPhone** (`ios/`): las dos apps llevan la misma web dentro y cambian solo la capa nativa (chip, cámaras, voz y vibración).
 
 ## Instalar la app sin Android Studio
 
@@ -14,6 +16,8 @@ Cada cambio en `main` compila la app en GitHub y la publica en **Releases** del 
 2. Compártelo por WhatsApp **como documento** (clip → Documento), no como foto ni como enlace.
 3. En el móvil Android que lo recibe, abre el archivo desde WhatsApp y acepta «Instalar apps desconocidas» para WhatsApp (o para Mis archivos) cuando el móvil lo pida. Play Protect puede avisar de que es una app desconocida: es un prototipo sin publicar en Google Play.
 4. Si ya tenías la versión antigua, «HDN ID Accesible», desinstálala: la nueva se llama «Sabadell te guía» y se instala aparte.
+
+**iPhone:** Releases también trae `SabadellTeGuia-iPhone.ipa`, pero sin firmar: un iPhone no instala apps por WhatsApp ni sin firma. Para ponerla en un iPhone hace falta un Mac con Xcode y una cuenta de Apple (ver `ios/README.md`).
 
 La app no pide permiso de Internet (GitHub lo comprueba en cada compilación) y los datos del DNI no salen del móvil. Va firmada con una clave de prueba del prototipo (`android/app/firma-prototipo.jks`, sin valor fuera de la demo), así que las versiones nuevas se instalan encima de las anteriores.
 
@@ -30,7 +34,8 @@ Entrega: lunes 30/11, a la 1 y poco más.
 | `.scratch/sabadell-te-guia/issues/` | Los 13 tickets, numerados por dependencias, con responsable y criterios de aceptación. |
 | `web/` | Sabadell te guía: el módulo web (API, lógica, pantallas), sus tests y la demo (`web/src/demo/`, `web/demo/`). |
 | `android/` | La app de la demo: la misma web con la lectura real del chip, la cámara del CAN con vista previa (ML Kit), la voz de Android y la vibración nativa. |
-| `.github/workflows/apk.yml` | Compila la app en GitHub y publica el APK en Releases. |
+| `ios/` | La app de iPhone: la misma web con la lectura del chip por Core NFC, las cámaras con Vision, la voz de iOS y los hápticos. |
+| `.github/workflows/apk.yml` | Compila las apps en GitHub y publica el APK y el IPA en Releases. |
 | `prototipos/prototipo-estados-identificacion.html` | Prototipo anterior de la lógica de estados, con recorridos y señales hápticas. Su panel braille era del perfil sordociego, ya descartado; la lógica vigente está en `web/`. |
 | `scripts/` | Comprobación del prototipo (`node scripts/comprobar_prototipo.js prototipos/prototipo-estados-identificacion.html`) y capturas con Playwright. |
 

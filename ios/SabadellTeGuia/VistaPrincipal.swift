@@ -18,7 +18,7 @@ final class VistaPrincipal: UIViewController, WKNavigationDelegate, WKScriptMess
     private let vibracion = Vibracion()
     private let preferencias = UserDefaults.standard
     private lazy var lector = LectorDni { [weak self] evento in self?.enviar(evento) }
-    private lazy var camaras = Camaras(vistaPrevia: vistaPrevia) { [weak self] evento in self?.enviar(evento) }
+    private lazy var camaras = Camaras { [weak self] evento in self?.enviar(evento) }
 
     override var preferredStatusBarStyle: UIStatusBarStyle { .darkContent }
 
@@ -51,6 +51,7 @@ final class VistaPrincipal: UIViewController, WKNavigationDelegate, WKScriptMess
         ])
         // La vista previa de las cámaras va encima de la web, en el hueco que deja la página (colocarVistaCamara).
         vistaPrevia.isHidden = true
+        vistaPrevia.capaPrevia.session = camaras.sesion
         view.addSubview(vistaPrevia)
 
         NotificationCenter.default.addObserver(
@@ -84,14 +85,18 @@ final class VistaPrincipal: UIViewController, WKNavigationDelegate, WKScriptMess
             // En iPhone el NFC no se apaga: se abren los ajustes de la app.
             if let ajustes = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(ajustes) }
         case "abrirCamaraCan": camaras.abrir(.can)
-        case "cerrarCamaraCan": camaras.cerrar(.can)
+        case "cerrarCamaraCan":
+            camaras.cerrar(.can)
+            vistaPrevia.isHidden = true
         case "colocarVistaCamara": colocarVistaPrevia(json: texto(0))
         case "hablar":
             let interrumpir = args.count > 1 ? (args[1] as? Bool ?? true) : true
             voz.hablar(texto(0), interrumpir: interrumpir)
         case "callar": voz.callar()
         case "abrirCamaraFrontal": camaras.abrir(.cara)
-        case "cerrarCamaraFrontal": camaras.cerrar(.cara)
+        case "cerrarCamaraFrontal":
+            camaras.cerrar(.cara)
+            vistaPrevia.isHidden = true
         case "grabarVideo": camaras.grabar(duracionMs: (args.first as? NSNumber)?.doubleValue ?? 5000)
         default: break
         }
@@ -163,17 +168,12 @@ final class VistaPrincipal: UIViewController, WKNavigationDelegate, WKScriptMess
 
     // MARK: - Navegación
 
-    func webView(
-        _ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
-        decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
-    ) {
+    func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction) async -> WKNavigationActionPolicy {
         // La vista no sale de las páginas de la app.
-        guard navigationAction.request.url?.scheme == Self.esquema else {
-            decisionHandler(.cancel)
-            return
-        }
+        guard navigationAction.request.url?.scheme == Self.esquema else { return .cancel }
+        // El estado de ahora (por ejemplo, el CAN recién guardado) para la página que va a cargar.
         if navigationAction.targetFrame?.isMainFrame ?? true { prepararScripts() }
-        decisionHandler(.allow)
+        return .allow
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
