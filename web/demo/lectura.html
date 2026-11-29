@@ -39,12 +39,13 @@
   <div class="demo-vibracion" aria-hidden="true" id="vibracion"></div>
 
   <script type="module">
-    import { anunciadorWeb, canCompleto, conectarPuenteNativo, PATRONES, prioridadDe, textoDniLeido } from '../dist/sabadell-te-guia.js';
+    import { anunciadorDeVoz, anunciadorWeb, canCompleto, conectarPuenteNativo, PATRONES, prioridadDe, textoDniLeido } from '../dist/sabadell-te-guia.js';
     import { vibracionVisible } from '../dist/demo.js';
 
     const $ = (id) => document.getElementById(id);
-    const anunciador = anunciadorWeb(document.body);
     const nativo = conectarPuenteNativo(window);
+    // En la app, los avisos los dice la voz de la app al momento (no hace falta TalkBack); en el navegador, el lector de pantalla.
+    const anunciador = nativo ? anunciadorDeVoz(nativo.voz) : anunciadorWeb(document.body);
     // Para comparar (ticket 07): ?vibracion=completa vibra «quieto» 1,2 s al detectar el chip; si no, un toque corto.
     const vibracionCompleta = new URLSearchParams(location.search).get('vibracion') === 'completa';
     let racha = 0;
