@@ -1,6 +1,6 @@
 # Decisiones del diseño (registro)
 
-Última actualización: 28/11/2026, 20:30. El glosario está en «CONTEXT.md».
+Última actualización: 29/11/2026, 13:30. El glosario está en «CONTEXT.md».
 
 **Perfiles (28/11, 20:30):** solo persona ciega y persona con baja visión. Se descarta el perfil de persona sordociega en todo el proyecto.
 
@@ -56,6 +56,14 @@
 - **CAN en la demo:** se escribe a mano. La lectura del CAN con la cámara se cuenta como siguiente paso.
 - **Propuesta pendiente de probar:** no vibrar mientras se lee el chip, porque la vibración puede mover el DNI y cortar la lectura. Un toque al detectarlo y otro al terminar.
 
+## Recorrido completo y directo (29/11, ticket 12)
+
+- **CAN en el directo:** ya guardado en el móvil. Con `?directo`, «Empezar» va directo a «Acerca tu DNI al móvil». Cómo se escribe o se lee con la cámara se enseña en el vídeo. Guardar el CAN sigue fuera del producto: es solo para la demo.
+- **Datos en la proyección:** con `?directo` (o `?tapar`, para grabar el vídeo) se tapan el número del DNI, la fecha de nacimiento y la fecha de validez, también para TalkBack («Oculto en la demo»). El nombre y los apellidos se ven y se oyen.
+- **Vídeo del recorrido:** la cámara frontal de verdad, con la detección de caras en el móvil (ticket 03). El puerto de vídeo-identificación se abre al pulsar «Empezar el vídeo» y el módulo lo cierra al salir del vídeo (terminado, Ayuda humana, pausa o cancelación). Si no hay permiso de cámara, se dice como un error del alta y se puede volver a intentar.
+- **Vibraciones en la proyección:** el indicador de la demo enseña el nombre de cada señal y su ritmo (se resalta en cada vibración y se apaga en cada pausa).
+- Guía del ensayo: `docs/ensayo-del-directo.md`.
+
 ## Prototipo de estados de la identificación (27/11)
 
 - Página: https://claude.ai/artifact/L4FinDfja5nMRV8ynWnBvu (privada hasta que se comparta). Lógica en un módulo puro, listo para llevar al código real.
@@ -85,6 +93,5 @@
 ## Pendiente de decidir
 
 - Plataforma: confirmar recorrido web más lectura del chip por un puente nativo, y con qué tecnología.
-- Guía del selfie (prueba de vida): real o simulada en el vídeo.
 - Integración de la capa de guiado con la captura de Entrust (para el pitch).
 - Guion del pitch de 3 minutos y del vídeo.

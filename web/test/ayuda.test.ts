@@ -1,7 +1,6 @@
 // Ticket 09: Ayuda humana y pausa sin perder la pantalla, y ayuda progresiva mientras se busca el chip.
-import { boton, esperar, escribir, hastaAcercarElDni, LUCIA, montar, titulo } from './piezas';
+import { boton, escribir, esperar, grabarElVideo, hastaAcercarElDni, LUCIA, montar, titulo, trasLaVibracionDeError } from './piezas';
 
-const trasLaVibracionDeError = () => new Promise((r) => setTimeout(r, 600));
 
 type Montado = ReturnType<typeof montar>;
 
@@ -34,8 +33,7 @@ const PANTALLAS: [string, (m: Montado) => Promise<void>][] = [
     await hastaAcercarElDni(contenedor);
     await piezas.lecturas[0].responder({ ok: true, datos: LUCIA, firmaComprobada: true });
     boton(contenedor, 'Sí, son mis datos').click();
-    boton(contenedor, 'Empezar el vídeo').click();
-    await piezas.grabaciones[0].terminar('video-1');
+    await grabarElVideo(contenedor, piezas);
   }],
 ];
 
@@ -174,24 +172,6 @@ describe('Pausa', () => {
     expect(piezas.lecturas).toHaveLength(2);
   });
 
-  it('un vídeo que acaba durante la pausa no cuenta: al retomar se vuelve a «Ahora, un breve vídeo»', async () => {
-    const { contenedor, piezas, sesion } = montar();
-    const resultados: unknown[] = [];
-    sesion.escuchar('resultado', (r) => resultados.push(r));
-    await hastaAcercarElDni(contenedor);
-    await piezas.lecturas[0].responder({ ok: true, datos: LUCIA, firmaComprobada: true });
-    boton(contenedor, 'Sí, son mis datos').click();
-    boton(contenedor, 'Empezar el vídeo').click();
-
-    sesion.pausar();
-    await piezas.grabaciones[0].terminar('video-1');
-    sesion.retomar();
-
-    expect(titulo(contenedor)).toBe('Ahora, un breve vídeo');
-    expect(boton(contenedor, 'Empezar el vídeo').getAttribute('aria-disabled')).not.toBe('true');
-    expect(resultados).toEqual([]);
-  });
-
   it('una lectura del chip cancelada por la pausa no cuenta, aunque llegue después de retomar', async () => {
     const { contenedor, piezas, sesion } = montar();
     await hastaAcercarElDni(contenedor);
@@ -204,26 +184,6 @@ describe('Pausa', () => {
 
     expect(titulo(contenedor)).toBe('Acerca tu DNI al móvil');
     expect(piezas.anuncios).toHaveLength(anunciosAntes);
-  });
-
-  it('un vídeo interrumpido que termina tarde no sustituye al nuevo', async () => {
-    const { contenedor, piezas, sesion } = montar();
-    const resultados: unknown[] = [];
-    sesion.escuchar('resultado', (r) => resultados.push(r));
-    await hastaAcercarElDni(contenedor);
-    await piezas.lecturas[0].responder({ ok: true, datos: LUCIA, firmaComprobada: true });
-    boton(contenedor, 'Sí, son mis datos').click();
-    boton(contenedor, 'Empezar el vídeo').click();
-    sesion.pausar();
-    sesion.retomar();
-    boton(contenedor, 'Empezar el vídeo').click();
-
-    await piezas.grabaciones[0].terminar('video-interrumpido');
-    expect(titulo(contenedor)).toBe('Ahora, un breve vídeo');
-    await piezas.grabaciones[1].terminar('video-bueno');
-    boton(contenedor, 'Continuar').click();
-
-    expect(resultados).toMatchObject([{ referenciaVideo: 'video-bueno' }]);
   });
 
   it('con NFC apagado, al volver de los ajustes con él activado se busca el chip directamente', async () => {

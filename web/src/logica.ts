@@ -42,7 +42,7 @@ export type Paso =
   | 'sinNfc'
   | 'confirmaDatos'
   | 'video'
-  | 'grabando'
+  | 'haceVideo'
   | 'enviada'
   | 'ayudaHumana'
   | 'pausa'
@@ -50,9 +50,9 @@ export type Paso =
 
 /**
  * Pasos a los que se puede volver tras la Ayuda humana o una pausa: desde la lectura del chip se vuelve a buscarlo,
- * desde la grabación a empezar el vídeo, y desde «Activa el NFC» a donde iba la persona (y se mira otra vez el NFC).
+ * desde el vídeo a empezarlo, y desde «Activa el NFC» a donde iba la persona (y se mira otra vez el NFC).
  */
-type PasoDeVuelta = Exclude<Paso, 'leeCan' | 'leeChip' | 'leeDatos' | 'grabando' | 'nfcApagado' | 'ayudaHumana' | 'pausa' | 'terminada'>;
+type PasoDeVuelta = Exclude<Paso, 'leeCan' | 'leeChip' | 'leeDatos' | 'haceVideo' | 'nfcApagado' | 'ayudaHumana' | 'pausa' | 'terminada'>;
 
 /** Lo que la persona escribió en el paso 2 del alta y se compara con el chip. Fechas en AAAA-MM-DD, nacionalidad en ISO (ESP). */
 export type CampoPaso2 = 'nombre' | 'primerApellido' | 'segundoApellido' | 'fechaNacimiento' | 'nacionalidad';
@@ -76,6 +76,7 @@ export type Accion =
   | { tipo: 'reintentarLectura' }
   | { tipo: 'confirmarDatos' }
   | { tipo: 'empezarVideo' }
+  | { tipo: 'camaraVideoFallida'; motivo: FalloCamara }
   | { tipo: 'videoGrabado'; referencia: string }
   | { tipo: 'continuar' }
   | { tipo: 'usarFoto' }
@@ -114,11 +115,13 @@ export interface Estado {
   canDeLaCamara: string | null;
   /** CAN rechazados por el chip seguidos; al segundo se propone el otro método. */
   rechazosCan: number;
+  /** CAN guardado en el móvil de la demo (para el directo): con él, «Empezar» va directo a buscar el chip. */
+  canGuardado: string | null;
   /** Motivo por el que se rechazó la última acción; null si se aplicó. */
   rechazo: string | null;
 }
 
-export function inicial(paso2: DatosPaso2 | null = null): Estado {
+export function inicial(paso2: DatosPaso2 | null = null, canGuardado: string | null = null): Estado {
   return {
     paso: 'inicio',
     ruta: 'chip',
@@ -132,6 +135,8 @@ export function inicial(paso2: DatosPaso2 | null = null): Estado {
     borradorCan: null,
     canDeLaCamara: null,
     rechazosCan: 0,
+    // Un CAN guardado que no tiene 6 dígitos no sirve: se pide escribirlo.
+    canGuardado: canGuardado && canCompleto(canGuardado) ? canGuardado : null,
     referenciaVideo: null,
     aviso: 'Primero tu DNI, luego un vídeo.',
     senal: 'atencion',
@@ -154,7 +159,8 @@ const PROPIAS: Record<Paso, Accion['tipo'][]> = {
   sinNfc: ['usarFoto'],
   confirmaDatos: ['confirmarDatos', 'noSonMisDatos'],
   video: ['empezarVideo'],
-  grabando: ['videoGrabado'],
+  // Abre la cámara frontal, guía la cara y graba sola cuando está bien colocada.
+  haceVideo: ['camaraVideoFallida', 'videoGrabado'],
   enviada: ['continuar'],
   ayudaHumana: ['volverDeAyudaHumana', 'pedirAyudaHumana'],
   pausa: ['retomar', 'pedirAyudaHumana'],
@@ -169,13 +175,15 @@ const permitidas = (paso: Paso): Accion['tipo'][] =>
 const CONSERVAN_BORRADOR: ReadonlySet<Accion['tipo']> = new Set(['pedirAyudaHumana', 'pausar', 'volverDeAyudaHumana', 'retomar']);
 
 export const LO_HECHO_SE_GUARDA = 'Lo que has hecho se queda guardado.';
+/** Se dice (y se ve) antes de que el móvil pida el permiso de la cámara frontal. */
+export const ABRO_LA_CAMARA = 'Abro la cámara. Si el móvil te pide permiso, acéptalo.';
 
 function motivoDelRechazo(estado: Estado, accion: Accion): string {
   if (estado.paso === 'terminada') return 'La identificación ya ha terminado.';
   if (['chipDetectado', 'leyendoDatos', 'lecturaCompleta', 'lecturaFallida'].includes(accion.tipo))
     return 'No hay ninguna lectura del chip en marcha.';
-  if (accion.tipo === 'empezarVideo' && estado.paso === 'grabando') return 'El vídeo ya se está grabando.';
-  if (accion.tipo === 'videoGrabado') return 'No hay ningún vídeo grabándose.';
+  if (accion.tipo === 'empezarVideo' && estado.paso === 'haceVideo') return 'El vídeo ya está en marcha.';
+  if (accion.tipo === 'videoGrabado' || accion.tipo === 'camaraVideoFallida') return 'No hay ningún vídeo en marcha.';
   if (accion.tipo === 'retomar') return 'No hay nada en pausa.';
   if (accion.tipo === 'pausar') return `No se puede pausar desde «${estado.paso}».`;
   return `La acción «${accion.tipo}» no encaja en el paso «${estado.paso}».`;
@@ -197,6 +205,10 @@ export function aplicar(anterior: Estado, accion: Accion): Estado {
 function transicion(estado: Estado, accion: Accion): Estado {
   switch (accion.tipo) {
     case 'empezar':
+      if (estado.canGuardado) {
+        const aviso = 'Usamos el CAN guardado en este móvil. Apoya el DNI detrás del móvil.';
+        return { ...estado, paso: 'buscaChip', can: estado.canGuardado, aviso, senal: 'buscando' };
+      }
       return { ...estado, paso: 'escribeCan', aviso: 'Escribe los 6 dígitos del CAN.', senal: 'atencion' };
     case 'escribirCan':
       if (!canCompleto(accion.can)) return { ...estado, aviso: 'Faltan dígitos: el CAN tiene 6.', senal: 'error' };
@@ -290,8 +302,17 @@ function transicion(estado: Estado, accion: Accion): Estado {
     case 'confirmarDatos':
       return { ...estado, paso: 'video', aviso: 'Móvil a la altura de tu cara.', senal: 'atencion' };
     case 'empezarVideo':
-      return { ...estado, paso: 'grabando', aviso: 'Grabando. Mira al móvil.', senal: 'atencion' };
+      // Se avisa antes de que el móvil pida el permiso de la cámara. Lo demás lo dice el guiado de la cara.
+      return { ...estado, paso: 'haceVideo', aviso: ABRO_LA_CAMARA, senal: 'atencion' };
+    case 'camaraVideoFallida': {
+      const aviso =
+        accion.motivo === 'sinPermiso'
+          ? 'No se puede usar la cámara. Es necesario que le des permiso en los ajustes para hacer el vídeo.'
+          : 'No se ha podido abrir la cámara. Es necesario que vuelvas a pulsar «Empezar el vídeo».';
+      return { ...estado, paso: 'video', aviso, senal: 'error', error: aviso };
+    }
     case 'videoGrabado':
+      // El final del vídeo lo dice el recorrido, no el guiado de la cara: un solo aviso y una sola vibración.
       return {
         ...estado,
         paso: 'enviada',
@@ -391,7 +412,7 @@ function pasoDeVuelta(estado: Estado): PasoDeVuelta {
   const { paso } = estado;
   if (leyendoChip(paso)) return 'buscaChip';
   if (paso === 'leeCan') return 'camaraCan';
-  if (paso === 'grabando') return 'video';
+  if (paso === 'haceVideo') return 'video';
   if (paso === 'nfcApagado') return estado.can ? 'buscaChip' : 'escribeCan';
   if (paso === 'ayudaHumana' || paso === 'pausa' || paso === 'terminada') throw new Error(`No se vuelve a «${paso}».`);
   return paso;

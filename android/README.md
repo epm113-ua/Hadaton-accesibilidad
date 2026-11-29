@@ -1,4 +1,4 @@
-# App Android de la demo (tickets 02, 03, 07 y 08)
+# App Android de la demo (tickets 02, 03, 07, 08 y 12)
 
 Una vista web con las páginas de HDN ID Accesible y un puente nativo (`window.HdnPuente`) para lo que la web no puede hacer:
 
@@ -6,7 +6,7 @@ Una vista web con las páginas de HDN ID Accesible y un puente nativo (`window.H
 - comprobar la firma del Estado sobre los datos;
 - vibrar en cualquier móvil.
 
-La cámara frontal de la vídeo-identificación guiada la usa la propia web; la app solo le da el permiso, y únicamente a sus páginas.
+La cámara frontal de la vídeo-identificación guiada la usa la propia web, también dentro del recorrido completo; la app solo le da el permiso, y únicamente a sus páginas.
 
 La app no pide permiso de Internet: ni los datos del DNI ni el vídeo salen del móvil. ML Kit trae una biblioteca de estadísticas que añade ese permiso; el manifiesto lo quita (compruébalo en el manifiesto final: *Build → Analyze APK*).
 
@@ -26,6 +26,8 @@ La app abre el recorrido completo (`web/demo/index.html`) con la Lectura del chi
 adb shell am start -n es.hadaton.hdnid/.MainActivity --es pagina https://appassets.androidplatform.net/assets/web/demo/lectura.html
 # Vídeo-identificación guiada (ticket 03)
 adb shell am start -n es.hadaton.hdnid/.MainActivity --es pagina https://appassets.androidplatform.net/assets/web/demo/cara.html
+# Recorrido del directo, con el CAN guardado y los datos tapados (ticket 12)
+adb shell am start -n es.hadaton.hdnid/.MainActivity --es pagina "https://appassets.androidplatform.net/assets/web/demo/index.html?directo"
 ```
 
 ## Probar la lectura (criterio del ticket 02)
@@ -109,3 +111,12 @@ Esta app se escribió sin poder compilarla, porque en el entorno donde se hizo n
 - **«PACE failed» con el CAN bien escrito.** Revisa que se llame a `Criptografia.instalarBouncyCastle()` antes de leer.
 - **La cámara no se abre en la app.** Comprueba que se ha aceptado el permiso de cámara y que en Logcat no hay errores de `getUserMedia`. En el Chrome del móvil debería funcionar igual.
 - **Detalle del fallo.** Logcat lo muestra con las etiquetas `HdnLectorDni` y `HdnFirma`.
+
+## Recorrido completo y directo (ticket 12)
+
+El recorrido de la app (`index.html`) ya une todas las piezas: CAN escrito o leído con la cámara, Lectura del chip real, datos y vídeo guiado con la cámara frontal. Tras «Empezar el vídeo» la app pide el permiso de la cámara la primera vez; con la cara bien colocada graba sola 5 segundos y termina en «Hemos recibido tu identificación».
+
+1. Recorre todo con TalkBack: la cámara frontal se abre en el vídeo y se apaga al terminar, al pedir Ayuda humana o al pasar la app a segundo plano.
+2. Comprueba que la detección de caras funciona dentro de la vista web (la vista previa sale bajo «Empezar el vídeo» y la voz dice «No te muevas.» con la cara bien). Si no detecta nada, mira la consola de la vista web en `chrome://inspect`: los archivos de MediaPipe se sirven desde `assets/web/dist/mediapipe/`.
+3. Para el directo, guarda el CAN en `lectura.html` y abre el recorrido con `?directo` (enlace «Ir al recorrido del directo» o el comando de arriba). Todo lo demás está en `docs/ensayo-del-directo.md`.
+

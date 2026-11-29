@@ -32,12 +32,15 @@
       <p class="hdn-dni-leido" id="dni-leido"></p>
     </div>
     <p class="hdn-texto" id="racha"></p>
+    <!-- Para el ensayo (ticket 12): con el CAN ya guardado aquí, el recorrido del directo lo usa sin pedirlo. -->
+    <a class="hdn-enlace" href="index.html?directo">Ir al recorrido del directo</a>
   </main>
 
   <div class="demo-vibracion" aria-hidden="true" id="vibracion"></div>
 
   <script type="module">
     import { anunciadorWeb, canCompleto, conectarPuenteNativo, PATRONES, prioridadDe, textoDniLeido } from '../dist/hdn-id.js';
+    import { vibracionVisible } from '../dist/demo.js';
 
     const $ = (id) => document.getElementById(id);
     const anunciador = anunciadorWeb(document.body);
@@ -46,16 +49,12 @@
     const vibracionCompleta = new URLSearchParams(location.search).get('vibracion') === 'completa';
     let racha = 0;
 
-    const NOMBRES = { atencion: 'Atención', buscando: 'Buscando', cerca: 'Cerca', quieto: 'Quieto', hecho: 'Hecho', error: 'Error' };
+    // La vibración (solo en la app) también se ve en pantalla, con su ritmo, para el clip de respaldo y la proyección.
+    const vibrador = vibracionVisible(nativo?.vibrador ?? { vibrar() {} }, $('vibracion'));
     function senal(nombre, aviso, prioridad = prioridadDe(nombre)) {
-      nativo?.vibrador.vibrar(PATRONES[nombre], nombre);
+      vibrador.vibrar(PATRONES[nombre], nombre);
       anunciador.anunciar(aviso, prioridad);
       $('estado').textContent = aviso;
-      const indicador = $('vibracion');
-      indicador.textContent = '📳 ' + NOMBRES[nombre];
-      indicador.classList.add('demo-vibracion--activa');
-      clearTimeout(indicador._t);
-      indicador._t = setTimeout(() => indicador.classList.remove('demo-vibracion--activa'), 1400);
     }
 
     const FALLOS = {

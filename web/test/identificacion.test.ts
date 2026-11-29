@@ -1,4 +1,4 @@
-import { boton, escribir, esperar, hastaAcercarElDni, LUCIA, montar, titulo } from './piezas';
+import { boton, colocarLaCara, escribir, esperar, hastaAcercarElDni, LUCIA, montar, titulo } from './piezas';
 
 describe('Contratación asistida: identificación', () => {
   it('al arrancar presenta la lectura del chip con el foco en el título y dice qué va a pasar', () => {
@@ -104,8 +104,10 @@ describe('Contratación asistida: identificación', () => {
     expect(piezas.ultimoAnuncio().texto).toBe('Móvil a la altura de tu cara.');
 
     boton(contenedor, 'Empezar el vídeo').click();
+    expect(piezas.ultimoAnuncio().texto).toBe('Abro la cámara. Si el móvil te pide permiso, acéptalo.');
+    await colocarLaCara(piezas);
     expect(piezas.grabaciones).toHaveLength(1);
-    expect(piezas.ultimoAnuncio().texto).toBe('Grabando. Mira al móvil.');
+    expect(piezas.ultimoAnuncio().texto).toBe('Grabando. Son 5 segundos.');
     await piezas.grabaciones[0].terminar('video-001');
 
     expect(titulo(contenedor)).toBe('Hemos recibido tu identificación');
@@ -177,7 +179,7 @@ describe('Contratación asistida: identificación', () => {
     expect(piezas.vibraciones).toHaveLength(vibracionesAntes);
   });
 
-  it('pulsar dos veces «Empezar el vídeo» graba un solo vídeo', async () => {
+  it('pulsar dos veces «Empezar el vídeo» abre la cámara una sola vez y graba un solo vídeo', async () => {
     const { contenedor, piezas } = montar();
     await hastaAcercarElDni(contenedor);
     await piezas.lecturas[0].responder({ ok: true, datos: LUCIA, firmaComprobada: true });
@@ -186,7 +188,9 @@ describe('Contratación asistida: identificación', () => {
     const empezar = boton(contenedor, 'Empezar el vídeo');
     empezar.click();
     empezar.click();
+    await colocarLaCara(piezas);
 
+    expect(piezas.video.aperturas).toBe(1);
     expect(piezas.grabaciones).toHaveLength(1);
   });
 });

@@ -2,7 +2,7 @@
 // MediaPipe en el propio móvil y vídeo grabado con MediaRecorder. Nada se envía a ningún servidor.
 // Solo los tipos: el código de MediaPipe lo carga la página con <script> y deja FaceDetection en window.
 import type { FaceDetection } from '@mediapipe/face_detection';
-import type { PosicionCara, VideoIdentificacion } from './puertos';
+import type { PosicionCara, VideoAbierto, VideoIdentificacion } from './puertos';
 
 export interface OpcionesCamaraWeb {
   /** Elemento <video> donde se ve la imagen (la página lo muestra en espejo, como un selfie). */
@@ -13,14 +13,26 @@ export interface OpcionesCamaraWeb {
   fotogramasPorSegundo?: number;
 }
 
-/** Vídeo-identificación de la demo: abrirla es crearla con abrirCamaraFrontal. */
-export interface CamaraFrontalWeb extends VideoIdentificacion {
-  /** Apaga la cámara y libera el detector. */
-  cerrar(): void;
+/**
+ * Vídeo-identificación de la demo para el recorrido: cada apertura abre la cámara frontal. Si el navegador (o la app)
+ * no da permiso, la apertura termina con «sinPermiso»; con cualquier otro problema, con «error».
+ */
+export function videoIdentificacionWeb(opciones: OpcionesCamaraWeb): VideoIdentificacion {
+  return {
+    async abrir() {
+      try {
+        return { ok: true, video: await abrirCamaraFrontal(opciones) };
+      } catch (error) {
+        console.error('No se ha podido abrir la cámara frontal.', error);
+        const sinPermiso = error instanceof DOMException && (error.name === 'NotAllowedError' || error.name === 'SecurityError');
+        return { ok: false, motivo: sinPermiso ? 'sinPermiso' : 'error' };
+      }
+    },
+  };
 }
 
-/** Abre la cámara frontal. Hay que llamarla tras un gesto de la persona (pulsar un botón). */
-export async function abrirCamaraFrontal(opciones: OpcionesCamaraWeb): Promise<CamaraFrontalWeb> {
+/** Abre la cámara frontal (cerrar() la apaga y libera el detector). Hay que llamarla tras un gesto de la persona. */
+export async function abrirCamaraFrontal(opciones: OpcionesCamaraWeb): Promise<VideoAbierto> {
   const { video, rutaMediapipe } = opciones;
   const Detector = (window as unknown as { FaceDetection?: typeof FaceDetection }).FaceDetection;
   if (!Detector) throw new Error('Falta MediaPipe: carga face_detection.js antes de abrir la cámara.');

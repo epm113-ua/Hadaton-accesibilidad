@@ -1,5 +1,6 @@
 import { guiarCara } from '../src/index';
-import { CENTRADA, montarGuiado } from './camaraSimulada';
+import { montarGuiado } from './camaraSimulada';
+import { CARA_BIEN } from './piezas';
 
 const textos = (anuncios: { texto: string }[]) => anuncios.map((a) => a.texto);
 
@@ -60,7 +61,7 @@ describe('Guiado de la cara con voz y vibración', () => {
     camara.fotograma({ x: 0.62, y: 0.5, ancho: 0.42 });
     expect(piezas.ultimaVibracion()).toEqual([60, 110, 60, 110, 60, 110, 60]);
 
-    camara.fotograma(CENTRADA, 2000);
+    camara.fotograma(CARA_BIEN, 2000);
     expect(piezas.ultimoAnuncio()).toEqual({ texto: 'No te muevas.', prioridad: 'urgente' });
     expect(piezas.ultimaVibracion()).toEqual([1200]);
   });
@@ -71,17 +72,17 @@ describe('Guiado de la cara con voz y vibración', () => {
     const resultados: unknown[] = [];
     guiado.escuchar('resultado', (r) => resultados.push(r));
 
-    camara.fotograma(CENTRADA);
-    camara.fotograma(CENTRADA, 500);
+    camara.fotograma(CARA_BIEN);
+    camara.fotograma(CARA_BIEN, 500);
     expect(camara.grabaciones).toHaveLength(0);
 
-    camara.fotograma(CENTRADA, 600);
+    camara.fotograma(CARA_BIEN, 600);
     expect(camara.grabaciones.map((g) => g.duracionMs)).toEqual([5000]);
     expect(piezas.ultimoAnuncio().texto).toBe('Grabando. Son 5 segundos.');
 
     camara.fotograma({ x: 0.2, y: 0.5, ancho: 0.42 }, 2500); // mientras graba no se guía
     expect(piezas.ultimoAnuncio().texto).toBe('Grabando. Son 5 segundos.');
-    camara.fotograma(CENTRADA, 2000);
+    camara.fotograma(CARA_BIEN, 2000);
 
     await camara.grabaciones[0].terminar('video-1');
     expect(piezas.ultimoAnuncio().texto).toBe('Listo.');
@@ -95,26 +96,26 @@ describe('Guiado de la cara con voz y vibración', () => {
     const guiado = guiarCara(opciones);
     const resultados: unknown[] = [];
     guiado.escuchar('resultado', (r) => resultados.push(r));
-    camara.fotograma(CENTRADA);
-    camara.fotograma(CENTRADA, 500);
-    camara.fotograma(CENTRADA, 600);
+    camara.fotograma(CARA_BIEN);
+    camara.fotograma(CARA_BIEN, 500);
+    camara.fotograma(CARA_BIEN, 600);
 
     camara.fotograma(null, 2500);
     await camara.grabaciones[0].terminar('video-1');
 
     expect(piezas.ultimoAnuncio()).toEqual({ texto: 'Te has movido durante el vídeo. Vamos a repetirlo.', prioridad: 'urgente' });
     expect(resultados).toEqual([]);
-    camara.fotograma(CENTRADA, 2000);
+    camara.fotograma(CARA_BIEN, 2000);
     expect(piezas.ultimoAnuncio().texto).toBe('No te muevas.');
-    camara.fotograma(CENTRADA, 1000);
+    camara.fotograma(CARA_BIEN, 1000);
     expect(camara.grabaciones).toHaveLength(2);
   });
 
   it('si la grabación falla, lo dice con la vibración de error y vuelve a guiar', async () => {
     const { piezas, camara, opciones } = montarGuiado();
     guiarCara(opciones);
-    camara.fotograma(CENTRADA);
-    camara.fotograma(CENTRADA, 1000);
+    camara.fotograma(CARA_BIEN);
+    camara.fotograma(CARA_BIEN, 1000);
 
     await camara.grabaciones[0].fallar();
 
@@ -128,14 +129,14 @@ describe('Guiado de la cara con voz y vibración', () => {
     guiarCara(opciones);
 
     camara.fotograma({ x: 0.25, y: 0.5, ancho: 0.42 }); // «derecha»: el siguiente aviso espera 2 s
-    camara.fotograma(CENTRADA, 125);
-    camara.fotograma(CENTRADA, 1000);
+    camara.fotograma(CARA_BIEN, 125);
+    camara.fotograma(CARA_BIEN, 1000);
     expect(camara.grabaciones).toHaveLength(0);
 
-    camara.fotograma(CENTRADA, 1000);
+    camara.fotograma(CARA_BIEN, 1000);
     expect(piezas.ultimoAnuncio().texto).toBe('No te muevas.');
     expect(camara.grabaciones).toHaveLength(0);
-    camara.fotograma(CENTRADA, 1000);
+    camara.fotograma(CARA_BIEN, 1000);
     expect(camara.grabaciones).toHaveLength(1);
   });
 
@@ -161,13 +162,13 @@ describe('Guiado de la cara con voz y vibración', () => {
     const { camara, opciones } = montarGuiado();
     guiarCara(opciones);
 
-    camara.fotograma(CENTRADA);
+    camara.fotograma(CARA_BIEN);
     camara.fotograma({ x: 0.3, y: 0.5, ancho: 0.42 }, 500);
-    camara.fotograma(CENTRADA, 500);
-    camara.fotograma(CENTRADA, 600);
+    camara.fotograma(CARA_BIEN, 500);
+    camara.fotograma(CARA_BIEN, 600);
     expect(camara.grabaciones).toHaveLength(0);
 
-    camara.fotograma(CENTRADA, 500);
+    camara.fotograma(CARA_BIEN, 500);
     expect(camara.grabaciones).toHaveLength(1);
   });
 

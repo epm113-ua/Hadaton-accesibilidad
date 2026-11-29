@@ -1,14 +1,20 @@
 // Guiado de la cara (ticket 03): con la posición de la cara en cada fotograma, dice a la persona cómo mover el móvil,
 // vibra según lo cerca que está de la posición buena y, cuando la mantiene, graba el vídeo sola.
 import { DURACION_VIDEO_MS, PATRONES, prioridadDe } from './logica';
-import type { Anunciador, PosicionCara, Senal, Vibrador, VideoIdentificacion } from './puertos';
+import type { Anunciador, PosicionCara, Senal, Vibrador, VideoAbierto } from './puertos';
 
 export interface OpcionesGuiado {
-  video: VideoIdentificacion;
+  /** La vídeo-identificación ya abierta. El guiado no la cierra: lo hace quien la abrió. */
+  video: Omit<VideoAbierto, 'cerrar'>;
   anunciador: Anunciador;
   vibrador: Vibrador;
   /** Reloj en milisegundos; los tests lo sustituyen. */
   ahora?: () => number;
+  /**
+   * Si es false, al terminar el vídeo no dice «Listo.» ni vibra: lo hace quien recibe el resultado (el recorrido, que
+   * pasa a «Hemos recibido tu identificación»), para que no se pisen dos avisos. Por defecto, true.
+   */
+  avisarAlTerminar?: boolean;
 }
 
 export interface EventosGuiado {
@@ -203,7 +209,7 @@ export function guiarCara(opciones: OpcionesGuiado): Guiado {
           return;
         }
         terminar();
-        decir('Listo.', 'hecho');
+        if (opciones.avisarAlTerminar ?? true) decir('Listo.', 'hecho');
         oyentes.resultado.forEach((fn) => fn({ referencia }));
       },
       () => {

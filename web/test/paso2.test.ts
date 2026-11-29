@@ -1,7 +1,7 @@
 // Ticket 09: los datos del chip frente a lo que la persona escribió en el paso 2, y «No son mis datos».
-import { boton, esperar, escribir, hastaAcercarElDni, LUCIA, montar, titulo } from './piezas';
+import { boton, escribir, esperar, grabarElVideo, hastaAcercarElDni, LUCIA, montar, PASO2_LUCIA, titulo } from './piezas';
 
-const PASO2 = { nombre: 'Lucía', primerApellido: 'Martín', segundoApellido: 'Pérez', fechaNacimiento: '1990-03-14', nacionalidad: 'ESP' };
+const PASO2 = PASO2_LUCIA;
 /** Así llegan del chip: la MRZ va en mayúsculas y sin tildes (el lector solo cambia las mayúsculas). */
 const DEL_CHIP = { ...LUCIA, nombre: 'Lucia', primerApellido: 'Martin', segundoApellido: 'Perez' };
 
@@ -16,8 +16,7 @@ async function hastaConfirmar(paso2: typeof PASO2 | undefined, datos = DEL_CHIP)
 
 async function terminar(contenedor: HTMLElement, piezas: ReturnType<typeof montar>['piezas']) {
   boton(contenedor, 'Sí, son mis datos').click();
-  boton(contenedor, 'Empezar el vídeo').click();
-  await piezas.grabaciones[0].terminar('video-1');
+  await grabarElVideo(contenedor, piezas, 'video-1');
   boton(contenedor, 'Continuar').click();
 }
 

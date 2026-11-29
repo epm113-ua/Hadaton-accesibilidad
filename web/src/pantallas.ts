@@ -1,6 +1,7 @@
 // Pantallas de la identificación, con los componentes y textos del alta (en tú).
 // Solo construyen el DOM y traducen lo que hace la persona en acciones; la lógica decide qué pasa.
 import {
+  ABRO_LA_CAMARA,
   ayudaDada,
   canCompleto,
   LONGITUD_CAN,
@@ -63,12 +64,12 @@ export type Pantalla =
 
 /**
  * Varios pasos comparten pantalla: al buscar y al leer el chip la persona sigue en «Acerca tu DNI al móvil»,
- * y mientras graba sigue en «Ahora, un breve vídeo». Así el foco no salta en mitad de una lectura.
+ * y mientras se guía la cara y se graba sigue en «Ahora, un breve vídeo». Así el foco no salta en mitad de una lectura.
  */
 export function pantallaDe(paso: Paso): Pantalla {
   if (leyendoChip(paso)) return 'acercaDni';
   if (paso === 'leeCan') return 'camaraCan';
-  if (paso === 'grabando') return 'video';
+  if (paso === 'haceVideo') return 'video';
   return paso;
 }
 
@@ -79,7 +80,8 @@ const LINEA_ESTADO: Partial<Record<Paso, string>> = {
   leeDatos: 'Leyendo tus datos…',
   leeCan: 'Cámara abierta. Te voy guiando.',
   video: '',
-  grabando: 'Grabando…',
+  // Después, la línea muestra lo que dice el guiado de la cara.
+  haceVideo: ABRO_LA_CAMARA,
 };
 
 /**
@@ -112,12 +114,21 @@ export function refrescar(contenedor: HTMLElement, estado: Estado) {
     contenedor.querySelector('.hdn-error-campo')?.remove();
     contenedor.querySelector('.hdn-codigo')?.classList.remove('hdn-codigo--error');
   }
-  // Mientras graba o con la cámara ya abierta, el botón sigue en su sitio (no se pierde el foco) pero ya no hace nada.
-  if (estado.paso === 'grabando' || estado.paso === 'leeCan') contenedor.querySelector('.hdn-boton')?.setAttribute('aria-disabled', 'true');
+  // Con la cámara ya abierta, el botón sigue en su sitio (no se pierde el foco) pero ya no hace nada.
+  // Si la cámara no se abre, se vuelve a poder pulsar.
+  if (pantallaDe(estado.paso) === 'video' || pantallaDe(estado.paso) === 'camaraCan') {
+    const conCamara = estado.paso === 'haceVideo' || estado.paso === 'leeCan';
+    contenedor.querySelector('.hdn-boton')?.setAttribute('aria-disabled', String(conCamara));
+  }
+}
+
+export interface OpcionesPantallas {
+  /** Para proyectar la demo: el número del DNI y las fechas no se ven ni se leen en pantalla. */
+  taparDatos?: boolean;
 }
 
 /** Pinta la pantalla del paso actual y devuelve su título, que recibirá el foco. */
-export function pintar(contenedor: HTMLElement, estado: Estado, despachar: Despachar): HTMLElement {
+export function pintar(contenedor: HTMLElement, estado: Estado, despachar: Despachar, opciones: OpcionesPantallas = {}): HTMLElement {
   const h1 = elemento('h1', 'hdn-titulo');
   h1.tabIndex = -1;
   const cuerpo: Node[] = [];
@@ -217,13 +228,14 @@ export function pintar(contenedor: HTMLElement, estado: Estado, despachar: Despa
     case 'confirmaDatos': {
       const { datos, firmaComprobada } = estado.dni!;
       h1.textContent = '¿Son correctos tus datos?';
+      const tapar = opciones.taparDatos ?? false;
       const filas: [string, string][] = [
         ['Nombre', datos.nombre],
         ['Primer apellido', datos.primerApellido],
         ['Segundo apellido', datos.segundoApellido],
-        ['Número de DNI', datos.numeroDni],
-        ['Fecha de nacimiento', fecha(datos.fechaNacimiento)],
-        ['Válido hasta', fecha(datos.caducidad)],
+        ['Número de DNI', tapar ? 'Oculto en la demo' : datos.numeroDni],
+        ['Fecha de nacimiento', tapar ? 'Oculta en la demo' : fecha(datos.fechaNacimiento)],
+        ['Válido hasta', tapar ? 'Oculta en la demo' : fecha(datos.caducidad)],
       ];
       const lista = elemento('dl', 'hdn-datos', ...filas.flatMap(([k, v]) => [elemento('dt', '', k), elemento('dd', '', v)]));
       const dniLeido = elemento('p', firmaComprobada ? 'hdn-dni-leido hdn-check' : 'hdn-dni-leido', textoDniLeido(firmaComprobada));
@@ -247,6 +259,8 @@ export function pintar(contenedor: HTMLElement, estado: Estado, despachar: Despa
           'Sujeta el móvil a la altura de tu cara, con la pantalla hacia ti. ',
           negrita('Te guiaremos con la voz y vibraciones.'),
         ),
+        // Aviso previo al permiso de la cámara: se lee antes de pulsar, no cuando el diálogo ya ha salido.
+        elemento('p', 'hdn-texto', 'Si el móvil te pide permiso para usar la cámara, acéptalo.'),
         lineaDeEstado(estado),
         botonPrincipal('Empezar el vídeo', () => despachar({ tipo: 'empezarVideo' })),
       );
@@ -327,4 +341,15 @@ export function borradorCan(contenedor: HTMLElement): string | undefined {
 export function mostrarEnLinea(contenedor: HTMLElement, texto: string) {
   const linea = contenedor.querySelector('.hdn-estado');
   if (linea) linea.textContent = texto;
+}
+
+/**
+ * Tras la ayuda progresiva del vídeo, «Hablar con una persona» también está en la pantalla, bajo el botón principal
+ * (además del botón flotante del alta). Solo se añade una vez.
+ */
+export function ofrecerAyudaHumana(contenedor: HTMLElement, alPulsar: () => void) {
+  if (contenedor.querySelector('.hdn-boton--persona')) return;
+  const persona = botonSecundario('Hablar con una persona', alPulsar);
+  persona.classList.add('hdn-boton--persona');
+  contenedor.querySelector('.hdn-boton')?.after(persona);
 }

@@ -1,10 +1,9 @@
 // Ticket 07: la Lectura del chip real. Lo que la persona percibe cuando el chip falla, el NFC está apagado
 // o la vibración podría mover el DNI. Todo por la API pública, con el lector del chip simulado.
-import { boton, escribir, esperar, hastaAcercarElDni, LUCIA, montar, titulo } from './piezas';
+import { boton, escribir, esperar, hastaAcercarElDni, LUCIA, montar, titulo, trasLaVibracionDeError } from './piezas';
 
 const ERROR = [120, 100, 120, 100, 120];
 /** Tras un fallo, el chip se vuelve a buscar cuando acaba la vibración de error (560 ms), no antes. */
-const trasLaVibracionDeError = () => new Promise((r) => setTimeout(r, 600));
 const SEPARADO = 'Se ha separado el DNI. Vuelve a apoyarlo detrás del móvil.';
 
 describe('Lectura del chip: vibración mientras se lee', () => {

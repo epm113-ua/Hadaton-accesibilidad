@@ -1,10 +1,11 @@
 // Réplica de «Consejos para que tu foto salga perfecta», la pantalla del alta a la que vuelve la ruta de la foto.
 // Solo para la demo: los textos son los del alta; las tarjetas son dibujos genéricos, no imágenes de un DNI real.
+import type { Anunciador } from '../puertos';
 
 const NS = 'http://www.w3.org/2000/svg';
 
 /** Tarjeta de identidad genérica (sin escudos, banderas ni textos de un documento real). */
-function tarjeta({ x = 22, y = 22, desenfocada = false, brillo = false } = {}) {
+function tarjeta({ x = 22, y = 22, desenfocada = false, brillo = false } = {}): string {
   const id = Math.random().toString(36).slice(2, 8);
   return `
     <defs>
@@ -41,7 +42,7 @@ const CONSEJOS = [
 ];
 
 /** Pinta la pantalla de consejos en el contenedor y devuelve su título, que recibe el foco. */
-export function pintarConsejos(contenedor, anunciador) {
+export function pintarConsejos(contenedor: HTMLElement, anunciador: Anunciador): HTMLElement {
   const h1 = document.createElement('h1');
   h1.className = 'hdn-titulo';
   h1.tabIndex = -1;

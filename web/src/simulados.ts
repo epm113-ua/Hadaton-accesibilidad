@@ -1,7 +1,7 @@
 // Puertos simulados para la demo en el navegador: un chip y un vídeo que responden solos, con datos de ejemplo.
-// Los tickets 02 (lectura real del chip) y 03 (guiado de la cara) los sustituyen por los de verdad.
+// En la app, el chip y la cámara del CAN son los de verdad (tickets 02 y 08); el vídeo, la cámara frontal (ticket 03).
 import { motivoPorNfc } from './logica';
-import type { CamaraCan, DatosChip, EstadoNfc, LectorChip, MotivoSinLectura, VideoIdentificacion } from './puertos';
+import type { CamaraCan, DatosChip, EstadoNfc, LectorChip, MotivoSinLectura, PosicionCara, VideoAbierto, VideoIdentificacion } from './puertos';
 
 export const DATOS_DE_EJEMPLO: DatosChip = {
   nombre: 'Lucía',
@@ -81,16 +81,34 @@ export function camaraCanSimulada(): CamaraCan {
   };
 }
 
-/** Vídeo simulado: «ve» una cara bien colocada ocho veces por segundo y tarda en grabar lo que se le pide. */
+/**
+ * Vídeo simulado: al abrirse no ve ninguna cara; luego la ve baja, luego lejos y por último bien colocada, ocho
+ * fotogramas por segundo, para oír el guiado. Tarda en grabar lo que se le pide.
+ */
 export function videoSimulado(): VideoIdentificacion {
+  const BAJA = { x: 0.5, y: 0.72, ancho: 0.42 };
+  const LEJOS = { x: 0.5, y: 0.5, ancho: 0.2 };
+  const BIEN = { x: 0.5, y: 0.5, ancho: 0.42 };
+  const durante = (cara: PosicionCara | null, segundos: number) => Array<PosicionCara | null>(segundos * 8).fill(cara);
+  const FOTOGRAMAS = [...durante(null, 1), ...durante(BAJA, 3), ...durante(LEJOS, 3), BIEN];
   return {
-    seguirCara(alPosicion) {
-      const intervalo = setInterval(() => alPosicion({ x: 0.5, y: 0.5, ancho: 0.42 }), 125);
-      return () => clearInterval(intervalo);
-    },
-    async grabar(duracionMs) {
-      await pausa(duracionMs);
-      return { referencia: `video-simulado-${Date.now()}` };
+    async abrir() {
+      let n = 0;
+      let intervalo: ReturnType<typeof setInterval> | undefined;
+      const video: VideoAbierto = {
+        seguirCara(alPosicion) {
+          clearInterval(intervalo);
+          intervalo = setInterval(() => alPosicion(FOTOGRAMAS[Math.min(n++, FOTOGRAMAS.length - 1)]), 125);
+          return () => clearInterval(intervalo);
+        },
+        async grabar(duracionMs) {
+          await pausa(duracionMs);
+          return { referencia: `video-simulado-${Date.now()}` };
+        },
+        cerrar: () => clearInterval(intervalo),
+      };
+      await pausa(300);
+      return { ok: true, video };
     },
   };
 }

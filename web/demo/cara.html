@@ -45,6 +45,7 @@
   <script src="../dist/mediapipe/face_detection.js"></script>
   <script type="module">
     import { abrirCamaraFrontal, anunciadorWeb, conectarPuenteNativo, guiarCara, PATRONES, prioridadDe, vibradorWeb } from '../dist/hdn-id.js';
+    import { vibracionVisible } from '../dist/demo.js';
 
     const $ = (id) => document.getElementById(id);
     const base = anunciadorWeb(document.body);
@@ -57,18 +58,8 @@
     };
 
     // En la app, el puente nativo vibra en cualquier Android; en el navegador, solo Chrome para Android.
-    const vibradorReal = conectarPuenteNativo(window)?.vibrador ?? vibradorWeb();
-    const NOMBRES = { atencion: 'Atención', buscando: 'Buscando', cerca: 'Cerca', quieto: 'Quieto', hecho: 'Hecho', error: 'Error' };
-    const vibrador = {
-      vibrar(patron, senal) {
-        vibradorReal.vibrar(patron, senal);
-        const indicador = $('vibracion');
-        indicador.textContent = '📳 ' + NOMBRES[senal];
-        indicador.classList.add('demo-vibracion--activa');
-        clearTimeout(indicador._t);
-        indicador._t = setTimeout(() => indicador.classList.remove('demo-vibracion--activa'), 1400);
-      },
-    };
+    // La vibración también se ve en pantalla, con su ritmo, para quien mira la demo.
+    const vibrador = vibracionVisible(conectarPuenteNativo(window)?.vibrador ?? vibradorWeb(), $('vibracion'));
 
     let camara = null;
     let guiado = null;

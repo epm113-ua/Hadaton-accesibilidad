@@ -1,27 +1,7 @@
-import { conectarPuenteNativo, type PuenteNativo } from '../src/index';
+import { conectarPuenteNativo } from '../src/index';
+import { puenteSimulado } from './puenteSimulado';
 import { dg1Base64, MRZ_LUCIA } from './dg1';
 import { esperar } from './piezas';
-
-/** Lo que la app Android expone como window.HdnPuente, simulado. */
-function puenteSimulado(estado = 'activado') {
-  const llamadas: string[] = [];
-  let can = '';
-  const puente: PuenteNativo = {
-    estadoNfc: () => estado,
-    leerChip: (c) => void llamadas.push(`leerChip:${c}`),
-    cancelarLectura: () => void llamadas.push('cancelarLectura'),
-    vibrar: (patron) => void llamadas.push(`vibrar:${patron}`),
-    canGuardado: () => can,
-    guardarCan: (c) => void (can = c),
-    abrirAjustesNfc: () => void llamadas.push('abrirAjustesNfc'),
-    abrirCamaraCan: () => void llamadas.push('abrirCamaraCan'),
-    cerrarCamaraCan: () => void llamadas.push('cerrarCamaraCan'),
-  };
-  const ventana = { HdnPuente: puente } as unknown as Window;
-  /** Lo que hace la app: window.hdnNativo.recibir('<json>') */
-  const desdeAndroid = (evento: object) => (ventana as any).hdnNativo.recibir(JSON.stringify(evento));
-  return { ventana, llamadas, desdeAndroid };
-}
 
 describe('Puente con la app Android', () => {
   it('sin la app (navegador normal) no hay puente', () => {
