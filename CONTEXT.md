@@ -7,7 +7,7 @@ Glosario del equipo Hadatón para el reto de Banco Sabadell: hacer accesible el 
 ### Recorrido
 
 **Contratación asistida**:
-Proceso que se incluye en el alta que Sabadell ya tiene, sin crear otro, y la hace accesible con voz y vibraciones; empieza por la identificación. Su producto se llama HDN ID Accesible.
+Proceso que se incluye en el alta que Sabadell ya tiene, sin crear otro, y la hace accesible con voz y vibraciones; empieza por la identificación. Su producto se llama Sabadell te guía.
 _Evitar_: contratación guiada, canal accesible, versión accesible, pasarela
 
 **Momento**:
@@ -50,7 +50,7 @@ _Evitar_: Onfido, SDK
 
 **Lectura del chip**:
 Obtención de los datos y la foto guardados en el chip del DNI al acercarlo al móvil.
-_Evitar_: NFC, escaneo del DNI
+_Evitar_: NFC, escaneo del DNI (excepción: el ajuste del móvil se llama «NFC», así que se dice «Activa el NFC en los ajustes»)
 
 **CAN**:
 Número de seis dígitos impreso en el anverso del DNI que hace falta para abrir su chip. Si la persona no lo sabe, lo lee la cámara del anverso y se le dicta.
@@ -70,10 +70,22 @@ _Evitar_: asistente, plugin
 Obtención de una imagen válida (una cara del DNI o el selfie) con ayuda de la capa de guiado y disparo automático.
 _Evitar_: escaneo, foto
 
+**Voz de la app**:
+Voz propia de Sabadell te guía que dice cada pantalla, aviso e indicación al momento, sin esperar al lector de pantalla.
+_Evitar_: TTS, locución
+
+**Tocar para oír**:
+Forma de manejar la app sin lector de pantalla: un toque dice lo que hay bajo el dedo y otro toque lo pulsa.
+_Evitar_: modo accesible, exploración táctil (es el nombre de la función de TalkBack)
+
+**Pitido de guía**:
+Sonido que se repite más rápido cuanto más cerca está la posición buena del móvil, del DNI o de la cara.
+_Evitar_: sonar, beep
+
 ### Personas
 
 **Persona ciega**:
-Persona que completa el recorrido sin información visual, con lector de pantalla.
+Persona que completa el recorrido sin información visual, con la voz de la app o con lector de pantalla.
 _Evitar_: invidente
 
 **Persona con baja visión**:

@@ -19,7 +19,8 @@
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html { -webkit-text-size-adjust: 100%; }
+/* Deslizar a los lados recorre la pantalla con la voz: que el navegador no lo tome por «volver atrás». */
+html { -webkit-text-size-adjust: 100%; overscroll-behavior-x: none; }
 body { margin: 0; font-family: var(--fuente); color: var(--negro); background: var(--blanco); line-height: 1.4; }
 
 /* Cabecera negra */
@@ -61,6 +62,11 @@ body { margin: 0; font-family: var(--fuente); color: var(--negro); background: v
 .hdn-boton:focus-visible, .hdn-codigo__campo:focus-visible + .hdn-codigo__casillas { outline: 3px solid var(--negro); outline-offset: 3px; }
 .hdn-enlace { display: block; margin: 22px auto 0; background: none; border: 0; color: var(--enlace); font: inherit; font-size: 1.05rem; text-align: center; cursor: pointer; }
 
+/* Campo de texto del alta: fondo gris, línea inferior */
+.hdn-etiqueta { display: block; margin: 8px 0 6px; font-size: 1rem; color: var(--texto-ayuda); }
+.hdn-campo { display: block; width: 100%; min-height: 56px; padding: 12px 16px; border: 0; border-bottom: 2px solid var(--borde-campo); background: var(--campo); font: inherit; font-size: 1.2rem; letter-spacing: 0.2em; }
+.hdn-campo:focus { outline: none; border-bottom-color: var(--negro); }
+
 /* Código de seis casillas (como «Valida tu número de móvil») */
 .hdn-codigo { position: relative; margin: 8px 0 26px; }
 .hdn-codigo__campo { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; border: 0; }
@@ -83,7 +89,57 @@ body { margin: 0; font-family: var(--fuente); color: var(--negro); background: v
 .alta-ayuda svg { width: 30px; height: 30px; }
 
 /* Indicador visible de vibración (para la demo y el vídeo) */
-.demo-vibracion { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); background: #222; color: #fff; padding: 6px 12px; border-radius: 16px; font-size: 0.85rem; opacity: 0; transition: opacity 0.2s; pointer-events: none; }
+.demo-vibracion { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); background: #222; color: #fff; padding: 6px 12px; border-radius: 16px; font-size: 0.85rem; opacity: 0; transition: opacity 0.2s, background 0.05s, transform 0.05s; pointer-events: none; }
 .demo-vibracion--activa { opacity: 0.92; }
+/* Cada tramo que vibra se resalta y cada pausa se apaga: en la proyección se ve el ritmo de la señal. */
+.demo-vibracion--pulso { background: #006dff; transform: translateX(-50%) scale(1.12); }
 
 .hdn-oculto { position: absolute !important; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+.hdn-boton + .hdn-estado { margin-top: 14px; }
+
+/* Vídeo-identificación guiada (ticket 03): la vista previa se ve en espejo, como un selfie; la detección usa la imagen sin espejo. */
+.demo-camara, .demo-grabacion { display: block; width: 100%; max-width: 360px; margin: 6px auto 18px; border-radius: 12px; background: #000; }
+.demo-camara { transform: scaleX(-1); }
+
+/* Réplica de «Consejos para que tu foto salga perfecta» (ruta de la foto, ticket 07). */
+.demo-consejos { display: grid; grid-template-columns: 1fr 1fr; gap: 28px 18px; margin: 30px 0 34px; }
+.demo-consejos figure { margin: 0; }
+.demo-consejos svg { display: block; width: 100%; height: auto; }
+.demo-consejos figcaption { margin-top: 18px; text-align: center; font-size: 1.05rem; line-height: 1.45; }
+
+/* Errores como los del alta: línea y texto rojos e icono «!» en un círculo (ticket 07). */
+.hdn-codigo--error .hdn-codigo__casilla { box-shadow: inset 0 -2px 0 var(--error); }
+.hdn-error-campo, .hdn-nota-error { display: flex; gap: 10px; align-items: flex-start; margin: 12px 0 0; color: var(--error); font-size: 0.95rem; }
+.hdn-nota-error { margin: 16px 0 4px; font-size: 1rem; }
+.hdn-error-campo::before, .hdn-nota-error::before { content: '!'; flex: none; width: 20px; height: 20px; border: 2px solid var(--error); border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 0.8rem; line-height: 1; }
+.hdn-estado--error { color: var(--error); }
+
+/* Aviso de la demo cuando se pide Ayuda humana (ticket 09): en el prototipo no se llama a nadie. Va en el flujo, sin tapar nada. */
+.demo-aviso { margin: 12px 13px 0; padding: 10px 14px; border-radius: 8px; background: #222; color: #fff; font-size: 0.9rem; }
+
+/* Con la cámara abierta (CAN o vídeo), la pantalla se ajusta al móvil: sin cabecera ni desplazamiento, la imagen ocupa
+   el centro y crece o encoge para caber entera entre lo que dice la guía (arriba) y los botones (abajo). */
+.hdn-camara-abierta { overflow: hidden; }
+.hdn-camara-abierta .alta-cabecera, .hdn-camara-abierta .alta-progreso, .hdn-camara-abierta .demo-aviso { display: none; }
+.hdn-camara-abierta #paso { display: flex; flex-direction: column; height: 100vh; height: 100dvh; margin: 0 auto; padding: 14px 13px 90px; overflow: hidden; }
+.hdn-camara-abierta #paso > * { flex: none; }
+.hdn-camara-abierta #paso > .hdn-texto { display: none; }
+.hdn-camara-abierta #paso > .hdn-titulo { margin: 0 0 8px; font-size: 1.45rem; }
+.hdn-camara-abierta #paso > .hdn-estado { margin: 0 0 6px; color: var(--negro); font-size: 1.15rem; font-weight: 700; text-align: center; }
+.hdn-camara-abierta #paso > .hdn-boton, .hdn-camara-abierta #paso > .hdn-boton + .hdn-boton { margin-top: 10px; }
+.hdn-camara-abierta #paso > .demo-camara { flex: 1 1 auto; min-height: 140px; width: 100%; max-width: none; margin: 4px 0; object-fit: contain; }
+/* La cámara del CAN la pinta la app encima de este hueco; en el navegador (cámara simulada) se ve el hueco. */
+.demo-camara--can { position: relative; background: #111; transform: none; }
+/* La vibración visible, debajo de los botones (sin taparlos), con la cámara abierta. */
+.hdn-camara-abierta .demo-vibracion { bottom: 34px; }
+.demo-camara--simulada::after { content: 'Cámara simulada'; position: absolute; inset: 0; display: grid; place-items: center; color: #bbb; font-size: 0.95rem; }
+
+/* Teclado de números grande para escribir el CAN con la voz de la app. */
+.hdn-teclado { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 0 0 8px; }
+.hdn-tecla { min-height: 64px; border: 1px solid var(--borde-campo); border-radius: 8px; background: var(--blanco); color: var(--negro); font: inherit; font-size: 1.7rem; cursor: pointer; }
+.hdn-tecla--borrar { font-size: 1.05rem; }
+.hdn-tecla:active { background: var(--campo); }
+
+/* Lo que acaba de decir la voz al tocarlo (y se pulsa con otro toque): se ve para quien acompaña o tiene resto visual. */
+.hdn-voz-foco { outline: 4px solid var(--azul) !important; outline-offset: 3px; border-radius: 4px; }

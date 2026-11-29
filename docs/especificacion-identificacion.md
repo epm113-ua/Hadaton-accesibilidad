@@ -1,4 +1,4 @@
-# Especificación: identificación de la Contratación asistida (HDN ID Accesible)
+# Especificación: identificación de la Contratación asistida (Sabadell te guía)
 
 Etiqueta: `ready-for-agent`
 
@@ -8,7 +8,7 @@ Una persona ciega quiere hacerse clienta de Sabadell desde el móvil, sola y con
 
 ## Solution
 
-HDN ID Accesible es la **Contratación asistida**: se incluye en el alta que Sabadell ya tiene, sin crear otro proceso y con su mismo diseño, y hace accesible la **Identificación** con voz y vibraciones. Su punto fuerte es sustituir la foto del DNI por la **Lectura del chip**:
+Sabadell te guía es la **Contratación asistida**: se incluye en el alta que Sabadell ya tiene, sin crear otro proceso y con su mismo diseño, y hace accesible la **Identificación** con voz y vibraciones. Su punto fuerte es sustituir la foto del DNI por la **Lectura del chip**:
 
 1. **CAN.** Se supone que la persona conoce su CAN y lo escribe en seis casillas como las del código SMS del paso 2. Si no lo conoce, la **Captura guiada** del anverso lo localiza con la cámara y reconocimiento de texto; el móvil dice «Tu código CAN es el siguiente: …» y lo escribe solo en las casillas.
 2. **Lectura del chip.** La persona acerca el DNI al móvil. Las vibraciones le dicen si se está buscando el chip, si ya lo ha encontrado y debe quedarse quieta, y cuándo ha terminado. El lector de pantalla le lee sus datos para que sepa qué recibe el banco y los confirme.
@@ -20,13 +20,13 @@ El botón flotante de ayuda que el alta ya tiene sigue siendo la **Ayuda humana*
 
 ### Inclusión en el alta existente
 
-1. Como equipo de desarrollo de Sabadell, quiero incluir HDN ID Accesible en el paso 3/6 con un único punto de entrada, so that no tenga que reescribir el alta.
-2. Como equipo de desarrollo de Sabadell, quiero que HDN ID Accesible entre después de «Verificar identidad» y sustituya la pantalla de consejos y la foto del DNI, so that el resto del alta no cambie.
-3. Como equipo de desarrollo de Sabadell, quiero que HDN ID Accesible me entregue el resultado en un formato definido, so that el alta siga en el paso 4/6.
-4. Como equipo de desarrollo de Sabadell, quiero que las pantallas de HDN ID Accesible usen los mismos componentes y estilos del alta, so that la persona no note que cambia de sistema.
+1. Como equipo de desarrollo de Sabadell, quiero incluir Sabadell te guía en el paso 3/6 con un único punto de entrada, so that no tenga que reescribir el alta.
+2. Como equipo de desarrollo de Sabadell, quiero que Sabadell te guía entre después de «Verificar identidad» y sustituya la pantalla de consejos y la foto del DNI, so that el resto del alta no cambie.
+3. Como equipo de desarrollo de Sabadell, quiero que Sabadell te guía me entregue el resultado en un formato definido, so that el alta siga en el paso 4/6.
+4. Como equipo de desarrollo de Sabadell, quiero que las pantallas de Sabadell te guía usen los mismos componentes y estilos del alta, so that la persona no note que cambia de sistema.
 5. Como equipo de la app, quiero un único componente nativo para la lectura del chip y las vibraciones, so that la parte web no necesite más cambios.
 6. Como equipo de desarrollo de Sabadell, quiero saber si el móvil tiene NFC y si está activado antes de empezar, so that la persona no empiece un camino que no puede terminar.
-7. Como persona usuaria, quiero que HDN ID Accesible esté disponible para cualquiera y no solo si declaro una discapacidad, so that no tenga que revelar datos sensibles.
+7. Como persona usuaria, quiero que Sabadell te guía esté disponible para cualquiera y no solo si declaro una discapacidad, so that no tenga que revelar datos sensibles.
 8. Como persona usuaria, quiero que la cabecera «Hazte cliente de Banco Sabadell» y el progreso «3/6 Identifícate» se mantengan en todas las pantallas, so that sepa en qué punto del alta estoy.
 
 ### Lector de pantalla
@@ -99,15 +99,15 @@ El botón flotante de ayuda que el alta ya tiene sigue siendo la **Ayuda humana*
 ### Punto de entrada en el alta
 
 - El alta tiene seis pasos con progreso «n/6»: 1 Crea tu usuario, 2 Completa tus datos, 3 Identifícate, y otros tres que quedan fuera de esta especificación.
-- En el paso 3/6, la pantalla «Queremos asegurarnos que eres tú» (permisos, foto, vídeo y la tarjeta «Tratamiento de datos biométricos» con «Leer» y «Verificar identidad») no se toca. HDN ID Accesible empieza al pulsar «Verificar identidad» y sustituye a «Consejos para que tu foto salga perfecta» y a la foto del DNI.
+- En el paso 3/6, la pantalla «Queremos asegurarnos que eres tú» (permisos, foto, vídeo y la tarjeta «Tratamiento de datos biométricos» con «Leer» y «Verificar identidad») no se toca. Sabadell te guía empieza al pulsar «Verificar identidad» y sustituye a «Consejos para que tu foto salga perfecta» y a la foto del DNI.
 - La ruta de foto, cuando hace falta, devuelve el control a esa pantalla de consejos y al proceso actual del proveedor de identificación, sin cambios.
-- En las capturas, la pantalla de consejos y el permiso de micrófono vienen de otro origen (un subdominio de CDN de Sabadell), así que la identificación parece ya una pieza aparte. Ese es el sitio natural para cargar HDN ID Accesible.
+- En las capturas, la pantalla de consejos y el permiso de micrófono vienen de otro origen (un subdominio de CDN de Sabadell), así que la identificación parece ya una pieza aparte. Ese es el sitio natural para cargar Sabadell te guía.
 
 ### API
 
 - Un único módulo web. Expone: arrancar con una configuración (idioma, datos que la persona escribió en el paso 2, si se ofrece la ruta de foto, puertos del dispositivo), suscribirse a eventos (cambio de pantalla, aviso, señal, petición de Ayuda humana, resultado) y cancelar.
 - Resultado: ruta usada (chip o foto); datos del chip con su firma y la foto del chip; si la firma se comprobó; qué campos coincidían con el paso 2; referencia de la prueba de vida.
-- Cinco puertos sustituibles: lector del chip (abrir con CAN, leer datos y foto, comprobar firma, avisar de chip detectado o perdido), cámara con reconocimiento de texto (leer el CAN del anverso con su posición), vibrador (reproducir un patrón), anunciador del lector de pantalla (prioridad normal o urgente) y vídeo-identificación (abrir, informar de la posición de la cara, grabar).
+- Cinco puertos sustituibles: lector del chip (abrir con CAN, leer datos y foto, comprobar firma, avisar de chip detectado o perdido, decir si el NFC está activado y abrir sus ajustes), cámara con reconocimiento de texto (leer el CAN del anverso con su posición), vibrador (reproducir un patrón), anunciador del lector de pantalla (prioridad normal o urgente) y vídeo-identificación (abrir, informar de la posición de la cara, grabar).
 
 ### Componente nativo
 
@@ -119,7 +119,7 @@ El botón flotante de ayuda que el alta ya tiene sigue siendo la **Ayuda humana*
 
 ### Diseño: idéntico al alta
 
-HDN ID Accesible no trae estilo propio. En producción usa los componentes y estilos de la página; en la demo, una réplica medida de las capturas. Los colores son aproximados (se midieron en capturas comprimidas) y hay que confirmarlos, junto con la tipografía, en el CSS de la página.
+Sabadell te guía no trae estilo propio. En producción usa los componentes y estilos de la página; en la demo, una réplica medida de las capturas. Los colores son aproximados (se midieron en capturas comprimidas) y hay que confirmarlos, junto con la tipografía, en el CSS de la página.
 
 - **Cabecera:** franja negra (#000000) con «Cuenta Online Sabadell» en regular y «Hazte cliente de Banco Sabadell» en negrita, en blanco, con la X de cerrar a la derecha.
 - **Progreso:** banda gris muy clara (#fafafa) con un anillo «3/6»: verde (~#219c41) para los pasos hechos y negro para el actual. Al lado, «3. Identifícate» en negrita. Debajo, una línea gris (#e0e0e0).
@@ -215,7 +215,7 @@ Es la del prototipo de estados: una función pura que recibe el estado y una acc
 ## Testing Decisions
 
 - **Qué es un buen test:** usa solo la API pública. Arranca el módulo con puertos falsos, simula a la persona y al dispositivo, y comprueba lo que la persona percibe (pantalla, avisos, señales, foco) y el resultado entregado. No mira estados internos.
-- **Qué se prueba:** un único módulo, HDN ID Accesible, por su API. Los puertos falsos permiten provocar:
+- **Qué se prueba:** un único módulo, Sabadell te guía, por su API. Los puertos falsos permiten provocar:
   - CAN erróneo;
   - NFC apagado;
   - chip perdido a mitad de la lectura;

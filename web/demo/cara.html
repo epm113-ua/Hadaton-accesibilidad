@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Prototipo HDN · Vídeo-identificación guiada</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="alta.css">
+</head>
+<body>
+  <!-- Pantalla independiente del ticket 03: vídeo-identificación guiada por voz y vibración. Las imágenes no salen del móvil. -->
+  <header class="alta-cabecera">
+    <div class="alta-cabecera__textos">
+      <p class="alta-cabecera__producto">Sabadell te guía</p>
+      <p class="alta-cabecera__titulo">Vídeo-identificación guiada</p>
+      <span class="alta-prototipo">Prototipo HDN</span>
+    </div>
+  </header>
+
+  <main class="alta-contenido">
+    <h1 class="hdn-titulo" tabindex="-1">Ahora, un breve vídeo</h1>
+    <p class="hdn-texto">Sujeta el móvil con el brazo estirado, frente a tu cara. Te diré cómo moverlo. Vibrará cuando estés cerca y con una vibración larga cuando estés bien. <strong>Entonces grabará solo 5 segundos.</strong></p>
+
+    <button class="hdn-boton" type="button" id="empezar">Empezar el vídeo</button>
+    <p class="hdn-estado" id="estado"></p>
+    <button class="hdn-boton hdn-boton--secundario" type="button" id="persona" hidden>Hablar con una persona</button>
+
+    <!-- La vista previa es para quien acompaña o mira la demo; quien usa el lector de pantalla no la necesita. -->
+    <video class="demo-camara" id="vista" aria-hidden="true" muted playsinline hidden></video>
+
+    <div class="hdn-tarjeta" id="hecho" hidden>
+      <p class="hdn-tarjeta__titulo">Vídeo grabado</p>
+      <p class="hdn-texto">Dura 5 segundos y no ha salido del móvil.</p>
+      <video class="demo-grabacion" id="grabacion" controls playsinline></video>
+    </div>
+  </main>
+
+  <button class="alta-ayuda" type="button" id="persona-flotante" aria-label="Hablar con una persona">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+      <path d="M4.5 14v-2a7.5 7.5 0 0 1 15 0v2"/><rect x="3.5" y="13" width="4" height="6.5" rx="1.5"/><rect x="16.5" y="13" width="4" height="6.5" rx="1.5"/>
+    </svg>
+  </button>
+  <div class="demo-vibracion" aria-hidden="true" id="vibracion"></div>
+
+  <script src="../dist/mediapipe/face_detection.js"></script>
+  <script type="module">
+    import { abrirCamaraFrontal, anunciadorWeb, conectarPuenteNativo, guiarCara, PATRONES, prioridadDe, vibradorWeb } from '../dist/sabadell-te-guia.js';
+    import { vibracionVisible } from '../dist/demo.js';
+
+    const $ = (id) => document.getElementById(id);
+    const base = anunciadorWeb(document.body);
+    // Lo que se anuncia también se ve, para quien acompaña o mira la demo.
+    const anunciador = {
+      anunciar(texto, prioridad) {
+        $('estado').textContent = texto;
+        base.anunciar(texto, prioridad);
+      },
+    };
+
+    // En la app, el puente nativo vibra en cualquier Android; en el navegador, solo Chrome para Android.
+    // La vibración también se ve en pantalla, con su ritmo, para quien mira la demo.
+    const vibrador = vibracionVisible(conectarPuenteNativo(window)?.vibrador ?? vibradorWeb(), $('vibracion'));
+
+    let camara = null;
+    let guiado = null;
+    // Cada intento tiene su número: si se pulsa «Parar» mientras la cámara se abre, ese intento ya no sigue.
+    let intento = 0;
+    let enMarcha = false;
+
+    function parar() {
+      intento++;
+      enMarcha = false;
+      guiado?.cancelar();
+      camara?.cerrar();
+      guiado = camara = null;
+      $('vista').hidden = true;
+      $('empezar').textContent = 'Empezar el vídeo';
+    }
+
+    async function empezar() {
+      const este = ++intento;
+      enMarcha = true;
+      $('hecho').hidden = true;
+      $('persona').hidden = true;
+      $('empezar').textContent = 'Parar';
+      anunciador.anunciar('Abro la cámara. Si el móvil te pide permiso, acéptalo.', 'normal');
+      let abierta;
+      try {
+        abierta = await abrirCamaraFrontal({ video: $('vista'), rutaMediapipe: '../dist/mediapipe' });
+      } catch (error) {
+        if (este !== intento) return;
+        console.error(error);
+        parar();
+        vibrador.vibrar(PATRONES.error, 'error');
+        anunciador.anunciar('No puedo abrir la cámara. Revisa el permiso de la cámara en los ajustes.', prioridadDe('error'));
+        return;
+      }
+      if (este !== intento) {
+        abierta.cerrar();
+        return;
+      }
+      camara = abierta;
+      $('vista').hidden = false;
+      guiado = guiarCara({ video: camara, anunciador, vibrador });
+      guiado.escuchar('ayudaHumana', () => {
+        $('persona').hidden = false;
+      });
+      guiado.escuchar('resultado', ({ referencia }) => {
+        const grabada = camara;
+        camara = guiado = null;
+        enMarcha = false;
+        grabada?.cerrar();
+        $('vista').hidden = true;
+        $('empezar').textContent = 'Repetir el vídeo';
+        if ($('grabacion').src) URL.revokeObjectURL($('grabacion').src);
+        $('grabacion').src = referencia;
+        $('hecho').hidden = false;
+      });
+    }
+
+    $('empezar').addEventListener('click', () => (enMarcha ? parar() : empezar()));
+
+    // En el prototipo no se llama a nadie: se dice con claridad. La persona sigue en este paso y puede volver a empezar el vídeo.
+    function hablarConPersona() {
+      parar();
+      anunciador.anunciar('En la app del banco, aquí te atendería una persona y luego seguirías en este paso. En este prototipo no se llama a nadie.', 'normal');
+    }
+    $('persona').addEventListener('click', hablarConPersona);
+    $('persona-flotante').addEventListener('click', hablarConPersona);
+  </script>
+</body>
+</html>

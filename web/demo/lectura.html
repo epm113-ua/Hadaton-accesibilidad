@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Prototipo HDN · Lectura del chip</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="alta.css">
+</head>
+<body>
+  <!-- Página mínima del ticket 02: lectura real del chip dentro de la app Android. Los datos no salen del móvil. -->
+  <header class="alta-cabecera">
+    <div class="alta-cabecera__textos">
+      <p class="alta-cabecera__producto">Sabadell te guía</p>
+      <p class="alta-cabecera__titulo">Lectura del chip del DNI</p>
+      <span class="alta-prototipo">Prototipo HDN</span>
+    </div>
+  </header>
+
+  <main class="alta-contenido">
+    <h1 class="hdn-titulo" tabindex="-1">Acerca tu DNI al móvil</h1>
+    <p class="hdn-texto">Escribe el CAN, pulsa «Leer el DNI» y apoya el DNI en la parte de atrás del móvil. <strong>No lo muevas hasta que vibre dos veces.</strong></p>
+
+    <label class="hdn-etiqueta" for="can">CAN, 6 dígitos</label>
+    <input class="hdn-campo" id="can" inputmode="numeric" autocomplete="off" maxlength="6">
+
+    <button class="hdn-boton" type="button" id="leer">Leer el DNI</button>
+    <p class="hdn-estado" id="estado"></p>
+
+    <div class="hdn-tarjeta" id="resultado" hidden>
+      <dl class="hdn-datos" id="datos"></dl>
+      <p class="hdn-dni-leido" id="dni-leido"></p>
+    </div>
+    <p class="hdn-texto" id="racha"></p>
+    <!-- Para el ensayo (ticket 12): con el CAN ya guardado aquí, el recorrido del directo lo usa sin pedirlo. -->
+    <a class="hdn-enlace" href="index.html?directo">Ir al recorrido del directo</a>
+  </main>
+
+  <div class="demo-vibracion" aria-hidden="true" id="vibracion"></div>
+
+  <script type="module">
+    import { anunciadorWeb, canCompleto, conectarPuenteNativo, PATRONES, prioridadDe, textoDniLeido } from '../dist/sabadell-te-guia.js';
+    import { vibracionVisible } from '../dist/demo.js';
+
+    const $ = (id) => document.getElementById(id);
+    const anunciador = anunciadorWeb(document.body);
+    const nativo = conectarPuenteNativo(window);
+    // Para comparar (ticket 07): ?vibracion=completa vibra «quieto» 1,2 s al detectar el chip; si no, un toque corto.
+    const vibracionCompleta = new URLSearchParams(location.search).get('vibracion') === 'completa';
+    let racha = 0;
+
+    // La vibración (solo en la app) también se ve en pantalla, con su ritmo, para el clip de respaldo y la proyección.
+    const vibrador = vibracionVisible(nativo?.vibrador ?? { vibrar() {} }, $('vibracion'));
+    function senal(nombre, aviso, prioridad = prioridadDe(nombre)) {
+      vibrador.vibrar(PATRONES[nombre], nombre);
+      anunciador.anunciar(aviso, prioridad);
+      $('estado').textContent = aviso;
+    }
+
+    const FALLOS = {
+      canIncorrecto: 'Ese CAN no abre el chip. Revísalo.',
+      dniSeparado: 'Se ha separado. Vuelve a apoyarlo.',
+      error: 'No se ha podido leer. Otra vez.',
+      nfcApagado: 'Activa el NFC en los ajustes.',
+      sinNfc: 'Este móvil no puede leer el chip del DNI.',
+      cancelada: 'Lectura cancelada.',
+    };
+    const fecha = (iso) => iso.split('-').reverse().join('/');
+
+    function mostrarDatos({ datos, firmaComprobada }) {
+      const filas = [
+        ['Nombre', datos.nombre],
+        ['Primer apellido', datos.primerApellido],
+        ['Segundo apellido', datos.segundoApellido],
+        ['Número de DNI', datos.numeroDni],
+        ['Fecha de nacimiento', fecha(datos.fechaNacimiento)],
+        ['Válido hasta', fecha(datos.caducidad)],
+      ];
+      $('datos').replaceChildren(...filas.flatMap(([k, v]) => {
+        const dt = document.createElement('dt'); dt.textContent = k;
+        const dd = document.createElement('dd'); dd.textContent = v;
+        return [dt, dd];
+      }));
+      $('dni-leido').textContent = textoDniLeido(firmaComprobada);
+      $('dni-leido').className = firmaComprobada ? 'hdn-dni-leido hdn-check' : 'hdn-dni-leido';
+      $('resultado').hidden = false;
+    }
+
+    if (!nativo) {
+      $('leer').setAttribute('aria-disabled', 'true');
+      $('estado').textContent = 'Abre esta página dentro de la app Sabadell te guía: el navegador no puede leer el chip.';
+    } else {
+      $('can').value = nativo.canGuardado() ?? '';
+      const nfc = nativo.lectorChip.estadoNfc();
+      if (nfc === 'apagado') senal('error', 'Activa el NFC en los ajustes.');
+      if (nfc === 'sinNfc') senal('error', 'Este móvil no puede leer el chip del DNI.');
+
+      $('leer').addEventListener('click', async () => {
+        const can = $('can').value.trim();
+        if (!canCompleto(can)) return senal('error', 'Faltan dígitos: el CAN tiene 6.');
+        if (nativo.lectorChip.estadoNfc() !== 'activado') return senal('error', 'Activa el NFC en los ajustes.');
+        nativo.guardarCan(can);
+        $('resultado').hidden = true;
+        senal('buscando', 'Apoya el DNI detrás del móvil.');
+        let inicio = 0;
+        const lectura = await nativo.lectorChip.leer(can, {
+          chipDetectado: () => {
+            inicio = performance.now();
+            // El aviso es urgente con las dos vibraciones; solo cambia cuánto vibra.
+            senal(vibracionCompleta ? 'quieto' : 'atencion', 'Chip encontrado. No lo muevas.', 'urgente');
+          },
+          // El CAN ha abierto el chip. Solo se muestra: la voz no interrumpe el «No lo muevas».
+          leyendo: () => { $('estado').textContent = 'CAN correcto. Leyendo tus datos…'; },
+        });
+        const segundos = inicio ? ((performance.now() - inicio) / 1000).toFixed(1).replace('.', ',') : null;
+        if (lectura.ok) {
+          racha += 1;
+          mostrarDatos(lectura);
+          senal('hecho', `${textoDniLeido(lectura.firmaComprobada)}: ${lectura.datos.nombre} ${lectura.datos.primerApellido}.`);
+        } else if (lectura.motivo !== 'cancelada') {
+          racha = 0;
+          senal('error', FALLOS[lectura.motivo]);
+        }
+        $('racha').textContent = `Lecturas seguidas sin fallo: ${racha} de 10.` + (segundos ? ` Esta tardó ${segundos} s.` : '');
+      });
+    }
+  </script>
+</body>
+</html>

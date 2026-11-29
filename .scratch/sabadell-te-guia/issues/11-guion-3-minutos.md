@@ -10,7 +10,7 @@
 - **Se dice que la persona oye los datos que recibe el banco.**
 - **Se cambia una palabra:** «Sabadell mantiene el control de la identificación», no «de la autenticación».
 - **Se vende certeza y autonomía, no tiempo.** No se dice que Entrust no sea accesible ni que se haya probado con personas ciegas.
-- **El nombre es siempre HDN ID Accesible.**
+- **El nombre es siempre Sabadell te guía.**
 - **La frase del directo:** qué se dice mientras se acerca el DNI.
 
 **Bloqueado por:** ninguno para el borrador. Los tiempos finales dependen del 12 (recorrido completo y ensayo).
