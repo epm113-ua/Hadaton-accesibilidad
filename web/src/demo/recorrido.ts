@@ -102,7 +102,7 @@ export function montarRecorrido(ventana: Window = window) {
   const opciones = opcionesDe(ventana.location.search);
   let leida = false;
 
-  // Dentro de la app (ticket 07) se lee el chip de verdad; en un navegador, el chip es simulado.
+  // Dentro de la app se lee el chip de verdad; en un navegador, el chip es simulado.
   const nativo = conectarPuenteNativo(ventana);
 
   // La voz propia de la app (en la app, la de Android) y sus sonidos. Sin voz, avisa el lector de pantalla.
@@ -200,7 +200,7 @@ export function montarRecorrido(ventana: Window = window) {
     const actual = arrancar(paso, {
       puertos: {
         lectorChip,
-        // En la app, la cámara de atrás con ML Kit (ticket 08); en el navegador, una simulada que acaba leyendo 123456.
+        // En la app, la cámara de atrás con ML Kit; en el navegador, una simulada que acaba leyendo 123456.
         camaraCan,
         videoIdentificacion,
         anunciador,

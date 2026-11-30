@@ -1,5 +1,5 @@
 /* Réplica del diseño del alta de Sabadell, medida en capturas del 28/11/2026 (colores aproximados).
-   Pendiente (ticket 05): confirmar tipografía y colores en el CSS de la página real. */
+   Pendiente: confirmar tipografía y colores en el CSS de la página real. */
 :root {
   --negro: #000;
   --blanco: #fff;
@@ -98,24 +98,24 @@ body { margin: 0; font-family: var(--fuente); color: var(--negro); background: v
 
 .hdn-boton + .hdn-estado { margin-top: 14px; }
 
-/* Vídeo-identificación guiada (ticket 03): la vista previa se ve en espejo, como un selfie; la detección usa la imagen sin espejo. */
+/* Vídeo-identificación guiada: la vista previa se ve en espejo, como un selfie; la detección usa la imagen sin espejo. */
 .demo-camara, .demo-grabacion { display: block; width: 100%; max-width: 360px; margin: 6px auto 18px; border-radius: 12px; background: #000; }
 .demo-camara { transform: scaleX(-1); }
 
-/* Réplica de «Consejos para que tu foto salga perfecta» (ruta de la foto, ticket 07). */
+/* Réplica de «Consejos para que tu foto salga perfecta» (ruta de la foto). */
 .demo-consejos { display: grid; grid-template-columns: 1fr 1fr; gap: 28px 18px; margin: 30px 0 34px; }
 .demo-consejos figure { margin: 0; }
 .demo-consejos svg { display: block; width: 100%; height: auto; }
 .demo-consejos figcaption { margin-top: 18px; text-align: center; font-size: 1.05rem; line-height: 1.45; }
 
-/* Errores como los del alta: línea y texto rojos e icono «!» en un círculo (ticket 07). */
+/* Errores como los del alta: línea y texto rojos e icono «!» en un círculo. */
 .hdn-codigo--error .hdn-codigo__casilla { box-shadow: inset 0 -2px 0 var(--error); }
 .hdn-error-campo, .hdn-nota-error { display: flex; gap: 10px; align-items: flex-start; margin: 12px 0 0; color: var(--error); font-size: 0.95rem; }
 .hdn-nota-error { margin: 16px 0 4px; font-size: 1rem; }
 .hdn-error-campo::before, .hdn-nota-error::before { content: '!'; flex: none; width: 20px; height: 20px; border: 2px solid var(--error); border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 0.8rem; line-height: 1; }
 .hdn-estado--error { color: var(--error); }
 
-/* Aviso de la demo cuando se pide Ayuda humana (ticket 09): en el prototipo no se llama a nadie. Va en el flujo, sin tapar nada. */
+/* Aviso de la demo cuando se pide Ayuda humana: en el prototipo no se llama a nadie. Va en el flujo, sin tapar nada. */
 .demo-aviso { margin: 12px 13px 0; padding: 10px 14px; border-radius: 8px; background: #222; color: #fff; font-size: 0.9rem; }
 
 /* Con la cámara abierta (CAN o vídeo), la pantalla se ajusta al móvil: sin cabecera ni desplazamiento, la imagen ocupa

@@ -1,4 +1,4 @@
-// Guiado de la cara (ticket 03): con la posición de la cara en cada fotograma, dice a la persona cómo mover el móvil,
+// Guiado de la cara: con la posición de la cara en cada fotograma, dice a la persona cómo mover el móvil,
 // vibra según lo cerca que está de la posición buena y, cuando la mantiene, graba el vídeo sola.
 import { DURACION_VIDEO_MS, PATRONES, prioridadDe } from './logica';
 import type { Anunciador, PosicionCara, Ritmo, Senal, Vibrador, VideoAbierto } from './puertos';

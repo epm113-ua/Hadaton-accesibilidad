@@ -1,4 +1,4 @@
-// Ticket 09: los datos del chip frente a lo que la persona escribió en el paso 2, y «No son mis datos».
+// Los datos del chip frente a lo que la persona escribió en el paso 2, y «No son mis datos».
 import { boton, escribir, esperar, grabarElVideo, hastaAcercarElDni, LUCIA, montar, PASO2_LUCIA, titulo } from './piezas';
 
 const PASO2 = PASO2_LUCIA;

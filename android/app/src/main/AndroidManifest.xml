@@ -2,13 +2,13 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Sin permiso de Internet: los datos del DNI no pueden salir del móvil. ML Kit (ticket 08) trae una biblioteca de
+    <!-- Sin permiso de Internet: los datos del DNI no pueden salir del móvil. ML Kit trae una biblioteca de
          estadísticas de uso que añade estos permisos; se quitan aquí. El reconocimiento de texto funciona sin ellos. -->
     <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
     <uses-permission android:name="android.permission.NFC" />
     <uses-permission android:name="android.permission.VIBRATE" />
-    <!-- Cámara frontal para la vídeo-identificación guiada (ticket 03) y de atrás para leer el CAN (ticket 08).
+    <!-- Cámara frontal para la vídeo-identificación guiada y de atrás para leer el CAN.
          Ni el vídeo ni las imágenes salen del móvil. -->
     <uses-permission android:name="android.permission.CAMERA" />
 

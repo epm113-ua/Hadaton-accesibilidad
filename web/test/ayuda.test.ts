@@ -1,4 +1,4 @@
-// Ticket 09: Ayuda humana y pausa sin perder la pantalla, y ayuda progresiva mientras se busca el chip.
+// Ayuda humana y pausa sin perder la pantalla, y ayuda progresiva mientras se busca el chip.
 import { boton, escribir, esperar, grabarElVideo, hastaAcercarElDni, LUCIA, montar, titulo, trasLaVibracionDeError } from './piezas';
 
 

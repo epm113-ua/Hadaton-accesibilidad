@@ -25,7 +25,7 @@ import java.util.concurrent.Executors
 
 /**
  * Cámara de atrás con reconocimiento de texto en el propio móvil (ML Kit, modelo incluido en la app), para leer el CAN
- * del anverso (ticket 08). La imagen se ve en la vista previa (para quien acompaña o tiene resto visual) y no se guarda
+ * del anverso. La imagen se ve en la vista previa (para quien acompaña o tiene resto visual) y no se guarda
  * nada: cada imagen se analiza en memoria y a la web solo le llegan las líneas de texto reconocidas, con su caja en
  * fracciones de la imagen derecha. La guía de voz, sonidos y vibración y la elección del CAN las decide la web
  * (web/src/guiaCan.ts). Dónde se ve la vista previa lo decide la web (PuenteHdn.colocarVistaCamara).

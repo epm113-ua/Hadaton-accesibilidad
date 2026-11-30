@@ -1,4 +1,4 @@
-// Ticket 08: «No sé mi CAN» → «Leemos tu CAN con la cámara» → casillas rellenas y CAN dictado dígito a dígito.
+// «No sé mi CAN» → «Leemos tu CAN con la cámara» → casillas rellenas y CAN dictado dígito a dígito.
 import { boton, esperar, escribir, montar, titulo } from './piezas';
 import { ANVERSO, cambiarCan, REVERSO } from './dniVisto';
 

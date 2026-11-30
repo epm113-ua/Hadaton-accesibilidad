@@ -289,7 +289,7 @@ export function arrancar(contenedor: HTMLElement, config: Configuracion): Sesion
     });
   }
 
-  /** El guiado de la cara (ticket 03): dice cómo mover el móvil y graba solo con la cara bien colocada. */
+  /** El guiado de la cara: dice cómo mover el móvil y graba solo con la cara bien colocada. */
   function guiarElVideo(video: VideoAbierto) {
     const guiado = guiarCara({
       video,

@@ -1,4 +1,4 @@
-// Ticket 07: la Lectura del chip real. Lo que la persona percibe cuando el chip falla, el NFC está apagado
+// La Lectura del chip real. Lo que la persona percibe cuando el chip falla, el NFC está apagado
 // o la vibración podría mover el DNI. Todo por la API pública, con el lector del chip simulado.
 import { boton, escribir, esperar, hastaAcercarElDni, LUCIA, montar, titulo, trasLaVibracionDeError } from './piezas';
 

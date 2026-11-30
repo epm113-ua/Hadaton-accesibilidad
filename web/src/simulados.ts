@@ -1,5 +1,5 @@
 // Puertos simulados para la demo en el navegador: un chip y un vídeo que responden solos, con datos de ejemplo.
-// En la app, el chip y la cámara del CAN son los de verdad (tickets 02 y 08); el vídeo, la cámara frontal (ticket 03).
+// En la app, el chip y la cámara del CAN son los de verdad; el vídeo, la cámara frontal.
 import { motivoPorNfc } from './logica';
 import type { CamaraCan, DatosChip, EstadoNfc, LectorChip, MotivoSinLectura, PosicionCara, VideoAbierto, VideoIdentificacion } from './puertos';
 

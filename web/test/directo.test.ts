@@ -1,4 +1,4 @@
-// Ticket 12: lo que necesita el directo. El CAN ya guardado en el móvil y los datos del DNI tapados en la proyección.
+// Lo que necesita el directo. El CAN ya guardado en el móvil y los datos del DNI tapados en la proyección.
 import { boton, grabarElVideo, hastaAcercarElDni, LUCIA, montar, titulo } from './piezas';
 
 describe('CAN guardado en el móvil de la demo', () => {

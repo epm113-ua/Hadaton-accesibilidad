@@ -1,4 +1,4 @@
-// Puente con la app Android (ticket 02): la web no puede leer el chip del DNI, así que lo hace la app.
+// Puente con la app Android: la web no puede leer el chip del DNI, así que lo hace la app.
 // La app expone window.HdnPuente (solo admite texto) y responde llamando a window.hdnNativo.recibir('<json>').
 import { datosDesdeDg1 } from './mrz';
 import { motivoPorNfc } from './logica';

@@ -154,7 +154,7 @@ class PuenteHdn(
         if (can.matches(Regex("\\d{6}"))) preferencias.edit().putString("can", can).apply()
     }
 
-    /** Cámara de atrás para leer el CAN (ticket 08). Si falta el permiso, se pide; la respuesta llega a alPermisoCamaraCan. */
+    /** Cámara de atrás para leer el CAN. Si falta el permiso, se pide; la respuesta llega a alPermisoCamaraCan. */
     @JavascriptInterface
     fun abrirCamaraCan() {
         camaraCanQuerida = true

@@ -1,4 +1,4 @@
-// Ticket 12: la vídeo-identificación guiada (ticket 03) dentro del recorrido, como puerto de vídeo-identificación.
+// La vídeo-identificación guiada dentro del recorrido, como puerto de vídeo-identificación.
 import { boton, CARA_BIEN, colocarLaCara, esperar, grabarElVideo, hastaAcercarElDni, LUCIA, montar, relojDelVideo, titulo } from './piezas';
 
 /** Del inicio a «Ahora, un breve vídeo», con el DNI de Lucía leído y confirmado. */

@@ -1,4 +1,4 @@
-// Ticket 08: con lo que reconoce la cámara, qué se le dice a la persona y qué número vale como CAN.
+// Con lo que reconoce la cámara, qué se le dice a la persona y qué número vale como CAN.
 import { guiaCan } from '../src/guiaCan';
 import { aEscala, ANVERSO, cambiarCan, desplazado, REVERSO } from './dniVisto';
 

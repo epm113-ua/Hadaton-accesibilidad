@@ -1,4 +1,4 @@
-// Ticket 12: la página de la demo (web/demo/index.html) con sus opciones para el directo y la vibración visible.
+// La página de la demo (web/demo/index.html) con sus opciones para el directo y la vibración visible.
 // Se monta con el HTML de la página de verdad; sus <script> no se ejecutan: el test llama a montarRecorrido.
 import HTML from '../demo/index.html?raw';
 import { montarRecorrido } from '../src/demo/recorrido';

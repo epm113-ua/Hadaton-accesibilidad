@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="alta.css">
 </head>
 <body>
-  <!-- Página mínima del ticket 02: lectura real del chip dentro de la app Android. Los datos no salen del móvil. -->
+  <!-- Página mínima: lectura real del chip dentro de la app Android. Los datos no salen del móvil. -->
   <header class="alta-cabecera">
     <div class="alta-cabecera__textos">
       <p class="alta-cabecera__producto">Sabadell te guía</p>
@@ -32,7 +32,7 @@
       <p class="hdn-dni-leido" id="dni-leido"></p>
     </div>
     <p class="hdn-texto" id="racha"></p>
-    <!-- Para el ensayo (ticket 12): con el CAN ya guardado aquí, el recorrido del directo lo usa sin pedirlo. -->
+    <!-- Para el ensayo: con el CAN ya guardado aquí, el recorrido del directo lo usa sin pedirlo. -->
     <a class="hdn-enlace" href="index.html?directo">Ir al recorrido del directo</a>
   </main>
 
@@ -46,7 +46,7 @@
     const nativo = conectarPuenteNativo(window);
     // En la app, los avisos los dice la voz de la app al momento (no hace falta TalkBack); en el navegador, el lector de pantalla.
     const anunciador = nativo ? anunciadorDeVoz(nativo.voz) : anunciadorWeb(document.body);
-    // Para comparar (ticket 07): ?vibracion=completa vibra «quieto» 1,2 s al detectar el chip; si no, un toque corto.
+    // Para comparar: ?vibracion=completa vibra «quieto» 1,2 s al detectar el chip; si no, un toque corto.
     const vibracionCompleta = new URLSearchParams(location.search).get('vibracion') === 'completa';
     let racha = 0;
 

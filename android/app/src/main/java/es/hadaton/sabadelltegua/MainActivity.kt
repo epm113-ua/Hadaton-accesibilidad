@@ -158,7 +158,7 @@ class MainActivity : ComponentActivity() {
         private const val PEDIR_CAMARA = 1
         const val PEDIR_CAMARA_CAN = 2
 
-        /** El recorrido completo (ticket 07). La página mínima de lectura del ticket 02 es .../web/demo/lectura.html */
+        /** El recorrido completo. La página mínima de lectura es .../web/demo/lectura.html */
         const val PAGINA_INICIAL = "https://$HOST/assets/web/demo/index.html"
     }
 }
